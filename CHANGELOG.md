@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## 1.2.0 · 07/12/2026 · Etapa 2 complementada: justificativas por CNAE
+- Questionário de dados reais para cada campo (canais de venda; clientes e mercado; experiência;
+  origem e disponibilidade dos recursos; e premissas da receita), gravado por versão do
+  demonstrativo, com histórico e cópia para a retificadora. É a única fonte de fatos do cliente.
+- Níveis de texto sintético, técnico e completo na IA (instrução e limite de caracteres por nível)
+  e na biblioteca (cada modelo tem nível; sugestões filtradas pelo nível escolhido).
+- Modelos da biblioteca podem usar os dados informados ({{canais}}, {{publico}}, {{anos_atividade}},
+  {{valor_recursos_proprios}}...); campo sem dado vira lacuna. 12 modelos gerais novos (4 campos x 3 níveis).
+- IA: regra explícita de não deduzir clientes, contratos, experiência ou recursos; recebe os CNAEs
+  secundários do cadastro; conferência automática de números sem fonte, mostrada antes da aprovação
+  e gravada no registro de uso.
+- Script de exemplos reais com a API (`scripts/exemplos_justificativas.py`).
+- Migração 0004. 19 testes novos; teste de ponta a ponta cobre dados da seção, nível e modelo.
+
 ## 1.1.0 · 07/12/2026 · Etapa 1 complementada: empresas e biblioteca CNAE
 - CNAE principal e até 99 secundários por empresa (tabela `empresa_cnae`, chave estrangeira para a
   tabela oficial), com validação: principal antes de secundário, sem repetição, só código oficial,

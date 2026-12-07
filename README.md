@@ -19,7 +19,7 @@ Documentação:
 | 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
 | 4 | Projetor de 12 meses | Concluída |
-| 5 | Biblioteca CNAE | Concluída |
+| 5 | Biblioteca CNAE; justificativas com dados reais por campo, níveis sintético/técnico/completo e conferência da IA | Concluída (complemento na v1.2.0) |
 | 6 | Textos com IA, com aprovação | Concluída |
 | 7 | Integração e entrega (segurança, usuários, histórico na tela, Docker, backup, manuais) | Concluída (v1.0.0) |
 

@@ -1,11 +1,12 @@
 // Biblioteca de justificativas por CNAE: cadastro, versões e aprovação dos modelos de texto.
 import { useEffect, useState } from 'react'
-import { api, type Modelo } from '../api'
+import { api, type Modelo, type Questionarios } from '../api'
 import { NIVEL, SECOES, STATUS } from '../formato'
 import CampoCnae from './CampoCnae'
 
 const CAMPOS = ['empresa', 'municipio_uf', 'atividade', 'cnae', 'cnae_descricao']
-const VAZIO = { abrangencia: 'divisao', subclasse: '', secao: SECOES[0].chave, titulo: '', texto: '', observacao: '' }
+const VAZIO = { abrangencia: 'divisao', subclasse: '', secao: SECOES[0].chave, titulo: '', texto: '', observacao: '', nivel_texto: 'tecnico' }
+const NIVEIS_TEXTO: Record<string, string> = { sintetico: 'Sintético', tecnico: 'Técnico', completo: 'Completo' }
 
 function codigoDe(abrangencia: string, subclasse: string) {
   if (abrangencia === 'geral') return '*'
@@ -16,7 +17,9 @@ function codigoDe(abrangencia: string, subclasse: string) {
 
 export default function Biblioteca() {
   const [lista, setLista] = useState<Modelo[]>([])
-  const [filtro, setFiltro] = useState({ secao: '', status: '' })
+  const [filtro, setFiltro] = useState({ secao: '', status: '', nivel_texto: '' })
+  const [quest, setQuest] = useState<Questionarios | null>(null)
+  useEffect(() => { api.questionarios().then(setQuest).catch(() => setQuest(null)) }, [])
   const [papel, setPapel] = useState('')
   const [f, setF] = useState(VAZIO)
   const [editando, setEditando] = useState<Modelo | null>(null)
@@ -37,7 +40,7 @@ export default function Biblioteca() {
     ev.preventDefault()
     const codigo = codigoDe(f.abrangencia, f.subclasse)
     if (!codigo) { setErro('Escolha um CNAE de referência para a abrangência.'); return }
-    const corpo = { codigo_cnae: codigo, secao: f.secao, titulo: f.titulo, texto: f.texto, observacao: f.observacao || null }
+    const corpo = { codigo_cnae: codigo, secao: f.secao, titulo: f.titulo, texto: f.texto, observacao: f.observacao || null, nivel_texto: f.nivel_texto }
     acao(async () => {
       await (editando ? api.alterarModelo(editando.id, corpo) : api.criarModelo(corpo))
       setF(VAZIO); setEditando(null)
@@ -46,7 +49,7 @@ export default function Biblioteca() {
   function editar(m: Modelo) {
     setEditando(m)
     setF({ abrangencia: m.nivel, subclasse: m.nivel === 'subclasse' ? m.codigo_cnae : '', secao: m.secao,
-      titulo: m.titulo ?? '', texto: m.texto, observacao: m.observacao ?? '' })
+      titulo: m.titulo ?? '', texto: m.texto, observacao: m.observacao ?? '', nivel_texto: m.nivel_texto })
     scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -54,7 +57,7 @@ export default function Biblioteca() {
     <section>
       <h2>Biblioteca de justificativas por CNAE</h2>
       <p className="suave">Modelos de texto para as seções do demonstrativo. Só modelos aprovados aparecem no demonstrativo, do mais específico (subclasse) ao mais geral.
-        Os modelos não trazem fatos do cliente: usam campos do cadastro e lacunas <code>[preencher: ...]</code>, que precisam ser completadas antes de aprovar o texto.</p>
+        Os modelos não trazem fatos do cliente: usam campos do cadastro, os dados reais informados no demonstrativo e lacunas <code>[preencher: ...]</code>, que precisam ser completadas antes de aprovar o texto. Cada modelo tem um nível: sintético, técnico ou completo.</p>
       {msg && <p className="ok">{msg}</p>}
       {erro && <pre className="erro">{erro}</pre>}
       <form className="cartao" onSubmit={salvar}>
@@ -64,6 +67,8 @@ export default function Biblioteca() {
             {Object.entries(NIVEL).map(([k, v]) => <option key={k} value={k}>{k === 'geral' ? v : `${v} do CNAE escolhido`}</option>)}</select></label>
           <label className="cresce">Seção<select value={f.secao} onChange={(e) => setF({ ...f, secao: e.target.value })}>
             {SECOES.map((s) => <option key={s.chave} value={s.chave}>{s.titulo}</option>)}</select></label>
+          <label>Nível do texto<select value={f.nivel_texto} onChange={(e) => setF({ ...f, nivel_texto: e.target.value })}>
+            {Object.entries(NIVEIS_TEXTO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
         {f.abrangencia !== 'geral' && <>
           <CampoCnae valor={f.subclasse} aoMudar={(c) => setF({ ...f, subclasse: c })} rotulo="CNAE de referência" />
@@ -77,6 +82,11 @@ export default function Biblioteca() {
           {CAMPOS.map((c) => <button type="button" key={c} className="secundario mini" onClick={() => setF({ ...f, texto: `${f.texto}{{${c}}}` })}>{`{{${c}}}`}</button>)}
           <button type="button" className="secundario mini" onClick={() => setF({ ...f, texto: `${f.texto}[preencher: ]` })}>[preencher: ]</button>
         </div>
+        {quest?.secoes[f.secao] && <div className="linha">
+          <span className="suave">Dados informados no demonstrativo:</span>
+          {quest.secoes[f.secao].map((c) => <button type="button" key={c.chave} className="secundario mini" title={c.rotulo}
+            onClick={() => setF({ ...f, texto: `${f.texto}{{${c.chave}}}` })}>{`{{${c.chave}}}`}</button>)}
+        </div>}
         <label>Observação interna (opcional)<input value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></label>
         <div className="linha">
           <button type="submit">{editando ? 'Salvar nova versão' : 'Salvar modelo'}</button>
@@ -89,12 +99,14 @@ export default function Biblioteca() {
           <option value="">Todas</option>{SECOES.map((s) => <option key={s.chave} value={s.chave}>{s.titulo}</option>)}</select></label>
         <label>Situação<select value={filtro.status} onChange={(e) => setFiltro({ ...filtro, status: e.target.value })}>
           <option value="">Todas</option>{['rascunho', 'aprovado', 'arquivado'].map((s) => <option key={s} value={s}>{s === 'rascunho' ? 'Aguardando aprovação' : STATUS[s]}</option>)}</select></label>
+        <label>Nível do texto<select value={filtro.nivel_texto} onChange={(e) => setFiltro({ ...filtro, nivel_texto: e.target.value })}>
+          <option value="">Todos</option>{Object.entries(NIVEIS_TEXTO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <span className="suave">{lista.length} modelo(s)</span>
       </div>
       {lista.map((m) => (
         <div key={m.id} className="cartao modelo-item">
           <div className="linha entre">
-            <div><strong>{m.titulo}</strong> <span className="suave">#{m.id} · versão {m.versao} · {NIVEL[m.nivel]}{m.codigo_cnae !== '*' && ` ${m.codigo_cnae}`} · {titulo(m.secao)}</span></div>
+            <div><strong>{m.titulo}</strong> <span className="suave">#{m.id} · versão {m.versao} · {NIVEL[m.nivel]}{m.codigo_cnae !== '*' && ` ${m.codigo_cnae}`} · {titulo(m.secao)} · nível {NIVEIS_TEXTO[m.nivel_texto]}</span></div>
             <span className={`selo ${m.status === 'rascunho' ? 'editado' : m.status}`}>{m.status === 'rascunho' ? 'Aguardando aprovação' : STATUS[m.status]}</span>
           </div>
           <p className="previa-texto">{m.texto}</p>

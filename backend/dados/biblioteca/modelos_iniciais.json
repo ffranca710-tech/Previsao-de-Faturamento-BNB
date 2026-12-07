@@ -1,37 +1,191 @@
 [
-  {"codigo_cnae": "*", "secao": "comentario_receita", "titulo": "Receita: base de cálculo e comportamento mensal",
-   "texto": "A receita prevista de {{empresa}} foi estimada a partir de [preencher: base da estimativa, ex.: capacidade de atendimento, contratos, histórico]. Para os 12 meses considerou-se [preencher: comportamento mensal, ex.: crescimento gradual na implantação ou meses de maior movimento] em {{municipio_uf}}."},
-  {"codigo_cnae": "*", "secao": "canais_venda", "titulo": "Canais de venda",
-   "texto": "As vendas de {{empresa}} serão realizadas por [preencher: canais, ex.: atendimento no balcão, telefone, WhatsApp, redes sociais, site, vendedores externos], atendendo [preencher: área de atuação] a partir de {{municipio_uf}}."},
-  {"codigo_cnae": "*", "secao": "clientes", "titulo": "Clientes",
-   "texto": "O público-alvo é formado por [preencher: perfil dos clientes, ex.: pessoas físicas da região, empresas, órgãos públicos]. [preencher: contratos, pedidos ou cartas de intenção já existentes, se houver]."},
-  {"codigo_cnae": "*", "secao": "experiencia", "titulo": "Experiência na atividade",
-   "texto": "O(s) sócio(s) atua(m) em {{atividade}} há [preencher: tempo de experiência], com [preencher: experiência anterior, cursos, formação ou registro profissional]."},
-  {"codigo_cnae": "*", "secao": "origem_recursos", "titulo": "Origem dos recursos próprios",
-   "texto": "Os recursos próprios a serem aportados, no valor de R$ [preencher: valor], têm origem em [preencher: origem, ex.: poupança dos sócios, venda de bem, lucros acumulados] e estão disponíveis em [preencher: onde estão disponíveis]."},
-
-  {"codigo_cnae": "47", "secao": "comentario_receita", "titulo": "Comércio varejista: receita e sazonalidade",
-   "texto": "A receita considera o ticket médio de R$ [preencher: valor] e [preencher: nº] vendas por mês, com base em [preencher: fonte, ex.: movimento atual da loja, pesquisa no ponto]. Meses de maior venda: [preencher: meses e motivo, ex.: datas comemorativas]."},
-  {"codigo_cnae": "47", "secao": "canais_venda", "titulo": "Comércio varejista: canais",
-   "texto": "Venda direta na loja em {{municipio_uf}} [preencher: endereço ou bairro], complementada por [preencher: canais digitais, entrega, catálogo], com pagamento em [preencher: formas de pagamento]."},
-  {"codigo_cnae": "47", "secao": "clientes", "titulo": "Comércio varejista: clientes",
-   "texto": "Clientes consumidores finais de [preencher: bairros ou municípios atendidos], com perfil [preencher: faixa de renda, idade ou outro perfil]."},
-
-  {"codigo_cnae": "56", "secao": "comentario_receita", "titulo": "Alimentação: receita por capacidade",
-   "texto": "A receita considera [preencher: nº] refeições ou pedidos por dia, ticket médio de R$ [preencher: valor] e [preencher: nº] dias de funcionamento por mês, com base em [preencher: fonte da estimativa]."},
-  {"codigo_cnae": "56", "secao": "canais_venda", "titulo": "Alimentação: canais",
-   "texto": "Atendimento no salão em {{municipio_uf}} com [preencher: nº] lugares, além de [preencher: delivery próprio, aplicativos, encomendas]."},
-
-  {"codigo_cnae": "86", "secao": "comentario_receita", "titulo": "Saúde: receita por atendimentos",
-   "texto": "A receita considera [preencher: nº] atendimentos por mês ao valor médio de R$ [preencher: valor], com [preencher: participação de convênios e particulares], conforme [preencher: fonte, ex.: agenda atual, contratos com convênios]."},
-  {"codigo_cnae": "86", "secao": "experiencia", "titulo": "Saúde: habilitação profissional",
-   "texto": "O responsável técnico é [preencher: nome], [preencher: profissão] com registro [preencher: conselho e nº], atuando na área há [preencher: tempo]."},
-
-  {"codigo_cnae": "96", "secao": "comentario_receita", "titulo": "Serviços pessoais: receita por atendimentos",
-   "texto": "A receita considera [preencher: nº] atendimentos por mês ao preço médio de R$ [preencher: valor], com base em [preencher: fonte, ex.: clientela atual, agenda]. Maior movimento em [preencher: meses e motivo]."},
-
-  {"codigo_cnae": "01", "secao": "comentario_receita", "titulo": "Agricultura: produção e safra",
-   "texto": "A receita considera a produção de [preencher: quantidade e unidade] de [preencher: produto] em [preencher: área], ao preço de R$ [preencher: valor por unidade], com colheita concentrada em [preencher: meses da safra]."},
-  {"codigo_cnae": "01", "secao": "clientes", "titulo": "Agricultura: compradores",
-   "texto": "A produção será vendida para [preencher: compradores, ex.: cooperativa, feiras, atravessadores, PNAE/PAA, agroindústria], [preencher: contratos ou acordos existentes]."}
+  {
+    "codigo_cnae": "*",
+    "secao": "comentario_receita",
+    "titulo": "Receita: base de cálculo e comportamento mensal",
+    "texto": "A receita prevista de {{empresa}} foi estimada a partir de [preencher: base da estimativa, ex.: capacidade de atendimento, contratos, histórico]. Para os 12 meses considerou-se [preencher: comportamento mensal, ex.: crescimento gradual na implantação ou meses de maior movimento] em {{municipio_uf}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "canais_venda",
+    "titulo": "Canais de venda",
+    "texto": "As vendas de {{empresa}} serão realizadas por [preencher: canais, ex.: atendimento no balcão, telefone, WhatsApp, redes sociais, site, vendedores externos], atendendo [preencher: área de atuação] a partir de {{municipio_uf}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "clientes",
+    "titulo": "Clientes",
+    "texto": "O público-alvo é formado por [preencher: perfil dos clientes, ex.: pessoas físicas da região, empresas, órgãos públicos]. [preencher: contratos, pedidos ou cartas de intenção já existentes, se houver].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "experiencia",
+    "titulo": "Experiência na atividade",
+    "texto": "O(s) sócio(s) atua(m) em {{atividade}} há [preencher: tempo de experiência], com [preencher: experiência anterior, cursos, formação ou registro profissional].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "origem_recursos",
+    "titulo": "Origem dos recursos próprios",
+    "texto": "Os recursos próprios a serem aportados, no valor de R$ [preencher: valor], têm origem em [preencher: origem, ex.: poupança dos sócios, venda de bem, lucros acumulados] e estão disponíveis em [preencher: onde estão disponíveis].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "47",
+    "secao": "comentario_receita",
+    "titulo": "Comércio varejista: receita e sazonalidade",
+    "texto": "A receita considera o ticket médio de R$ [preencher: valor] e [preencher: nº] vendas por mês, com base em [preencher: fonte, ex.: movimento atual da loja, pesquisa no ponto]. Meses de maior venda: [preencher: meses e motivo, ex.: datas comemorativas].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "47",
+    "secao": "canais_venda",
+    "titulo": "Comércio varejista: canais",
+    "texto": "Venda direta na loja em {{municipio_uf}} [preencher: endereço ou bairro], complementada por [preencher: canais digitais, entrega, catálogo], com pagamento em [preencher: formas de pagamento].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "47",
+    "secao": "clientes",
+    "titulo": "Comércio varejista: clientes",
+    "texto": "Clientes consumidores finais de [preencher: bairros ou municípios atendidos], com perfil [preencher: faixa de renda, idade ou outro perfil].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "56",
+    "secao": "comentario_receita",
+    "titulo": "Alimentação: receita por capacidade",
+    "texto": "A receita considera [preencher: nº] refeições ou pedidos por dia, ticket médio de R$ [preencher: valor] e [preencher: nº] dias de funcionamento por mês, com base em [preencher: fonte da estimativa].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "56",
+    "secao": "canais_venda",
+    "titulo": "Alimentação: canais",
+    "texto": "Atendimento no salão em {{municipio_uf}} com [preencher: nº] lugares, além de [preencher: delivery próprio, aplicativos, encomendas].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "86",
+    "secao": "comentario_receita",
+    "titulo": "Saúde: receita por atendimentos",
+    "texto": "A receita considera [preencher: nº] atendimentos por mês ao valor médio de R$ [preencher: valor], com [preencher: participação de convênios e particulares], conforme [preencher: fonte, ex.: agenda atual, contratos com convênios].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "86",
+    "secao": "experiencia",
+    "titulo": "Saúde: habilitação profissional",
+    "texto": "O responsável técnico é [preencher: nome], [preencher: profissão] com registro [preencher: conselho e nº], atuando na área há [preencher: tempo].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "96",
+    "secao": "comentario_receita",
+    "titulo": "Serviços pessoais: receita por atendimentos",
+    "texto": "A receita considera [preencher: nº] atendimentos por mês ao preço médio de R$ [preencher: valor], com base em [preencher: fonte, ex.: clientela atual, agenda]. Maior movimento em [preencher: meses e motivo].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "01",
+    "secao": "comentario_receita",
+    "titulo": "Agricultura: produção e safra",
+    "texto": "A receita considera a produção de [preencher: quantidade e unidade] de [preencher: produto] em [preencher: área], ao preço de R$ [preencher: valor por unidade], com colheita concentrada em [preencher: meses da safra].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "01",
+    "secao": "clientes",
+    "titulo": "Agricultura: compradores",
+    "texto": "A produção será vendida para [preencher: compradores, ex.: cooperativa, feiras, atravessadores, PNAE/PAA, agroindústria], [preencher: contratos ou acordos existentes].",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "canais_venda",
+    "titulo": "Canais (sintético, com dados informados)",
+    "texto": "As vendas de {{empresa}} são feitas por {{canais}}.",
+    "nivel_texto": "sintetico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "canais_venda",
+    "titulo": "Canais (técnico, com dados informados)",
+    "texto": "A comercialização de {{empresa}} em {{municipio_uf}} ocorre por {{canais}}, com a seguinte participação nas vendas: {{participacao_canais}}. O atendimento conta com {{ponto_comercial}}, e as formas de pagamento oferecidas são {{formas_pagamento}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "canais_venda",
+    "titulo": "Canais (completo, com dados informados)",
+    "texto": "A comercialização de {{empresa}} em {{municipio_uf}} ocorre por {{canais}}, com a seguinte participação nas vendas: {{participacao_canais}}. A estrutura de atendimento conta com {{ponto_comercial}}. As formas de pagamento e prazos oferecidos são {{formas_pagamento}}. {{canais_detalhes}}",
+    "nivel_texto": "completo"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "clientes",
+    "titulo": "Clientes (sintético, com dados informados)",
+    "texto": "Os clientes são {{publico}} de {{area_atuacao}}.",
+    "nivel_texto": "sintetico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "clientes",
+    "titulo": "Clientes (técnico, com dados informados)",
+    "texto": "O público-alvo é formado por {{publico}}, com perfil {{perfil_clientes}}, na área de atuação de {{area_atuacao}}. Situação atual da carteira: {{carteira_atual}}. Contratos e pedidos firmados: {{contratos}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "clientes",
+    "titulo": "Clientes (completo, com dados informados)",
+    "texto": "O público-alvo é formado por {{publico}}, com perfil {{perfil_clientes}}, na área de atuação de {{area_atuacao}}. Situação atual da carteira: {{carteira_atual}}. Contratos, pedidos e fornecimentos firmados: {{contratos}}. Quanto ao mercado consumidor e à concorrência: {{mercado}}.",
+    "nivel_texto": "completo"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "experiencia",
+    "titulo": "Experiência (sintético, com dados informados)",
+    "texto": "Os sócios atuam em {{atividade}} há {{anos_atividade}}.",
+    "nivel_texto": "sintetico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "experiencia",
+    "titulo": "Experiência (técnico, com dados informados)",
+    "texto": "Os sócios atuam em {{atividade}} há {{anos_atividade}} ({{tempo_empresa}}), com formação em {{formacao}} e experiência anterior em {{experiencia_anterior}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "experiencia",
+    "titulo": "Experiência (completo, com dados informados)",
+    "texto": "Os sócios atuam em {{atividade}} há {{anos_atividade}} ({{tempo_empresa}}). Têm formação em {{formacao}} e experiência anterior em {{experiencia_anterior}}. A equipe é composta por {{equipe}}. Licenças, registros e certificações: {{certificacoes}}.",
+    "nivel_texto": "completo"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "origem_recursos",
+    "titulo": "Recursos próprios (sintético, com dados informados)",
+    "texto": "Os recursos próprios de {{valor_recursos_proprios}} vêm de {{origens}} e estão {{disponibilidade}}.",
+    "nivel_texto": "sintetico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "origem_recursos",
+    "titulo": "Recursos próprios (técnico, com dados informados)",
+    "texto": "Os recursos próprios a serem aportados somam {{valor_recursos_proprios}}, com origem em {{origens}}, e estão {{disponibilidade}}. A comprovação será feita por {{comprovacao}}.",
+    "nivel_texto": "tecnico"
+  },
+  {
+    "codigo_cnae": "*",
+    "secao": "origem_recursos",
+    "titulo": "Recursos próprios (completo, com dados informados)",
+    "texto": "Os recursos próprios a serem aportados somam {{valor_recursos_proprios}}, com origem em {{origens}}, e estão {{disponibilidade}}. A comprovação será feita por {{comprovacao}}. Esses recursos serão aplicados em {{aplicacao_recursos}}.",
+    "nivel_texto": "completo"
+  }
 ]

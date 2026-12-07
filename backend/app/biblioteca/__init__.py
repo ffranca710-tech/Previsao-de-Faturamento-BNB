@@ -4,8 +4,12 @@ Um modelo vale para um nível da CNAE: subclasse (8690-9/01), classe (8690-9), d
 todos ("*"). Para um CNAE, a biblioteca oferece os modelos APROVADOS do mais específico ao mais geral.
 
 Regra contra informação inventada: o modelo só traz frases genéricas, campos do cadastro
-({{empresa}}, {{municipio_uf}}, {{atividade}}, {{cnae}}, {{cnae_descricao}}) e lacunas
-[preencher: ...] para fatos do cliente. Um texto com lacuna não pode ser aprovado.
+({{empresa}}, {{municipio_uf}}, {{atividade}}, {{cnae}}, {{cnae_descricao}}), campos dos dados reais
+informados no questionário do demonstrativo ({{canais}}, {{publico}}, {{anos_atividade}},
+{{valor_recursos_proprios}} etc., ver app/justificativas) e lacunas [preencher: ...]. Campo sem
+dado vira lacuna. Um texto com lacuna não pode ser aprovado.
+
+Cada modelo tem um nível de texto: sintético, técnico ou completo.
 """
 from __future__ import annotations
 
@@ -24,7 +28,15 @@ NIVEIS = (("subclasse", re.compile(r"^\d{4}-\d/\d{2}$")), ("classe", re.compile(
           ("divisao", re.compile(r"^\d{2}$")), ("geral", re.compile(r"^\*$")))
 LACUNA = re.compile(r"\[preencher:[^\]]*\]", re.IGNORECASE)
 VARIAVEL = re.compile(r"\{\{\s*(\w+)\s*\}\}")
-VARIAVEIS = ("empresa", "municipio_uf", "atividade", "cnae", "cnae_descricao")
+VARIAVEIS_CADASTRO = ("empresa", "municipio_uf", "atividade", "cnae", "cnae_descricao")
+
+
+def _variaveis() -> tuple[str, ...]:
+    from app.justificativas import CAMPOS
+    return VARIAVEIS_CADASTRO + tuple(CAMPOS)
+
+
+VARIAVEIS = _variaveis()   # cadastro + dados informados nos questionários dos campos
 
 
 class ModeloInvalido(ValueError):
@@ -69,10 +81,14 @@ def aplicaveis(sessao: Session, codigo_cnae: str | None, secao: str | None = Non
 
 
 def preencher(texto: str, contexto: dict[str, str]) -> str:
-    """Troca {{campo}} pelos dados do cadastro. Campo sem dado vira lacuna [preencher: campo]."""
+    """Troca {{campo}} pelos dados do cadastro e do questionário. Campo sem dado vira lacuna
+    [preencher: nome do campo], que impede a aprovação até ser trocada por dado real."""
+    from app.justificativas import CAMPOS
+
     def troca(m):
         valor = (contexto.get(m.group(1)) or "").strip()
-        return valor or f"[preencher: {m.group(1)}]"
+        rotulo = CAMPOS[m.group(1)][1]["rotulo"].lower() if m.group(1) in CAMPOS else m.group(1)
+        return valor or f"[preencher: {rotulo}]"
     return VARIAVEL.sub(troca, texto)
 
 
@@ -98,14 +114,18 @@ def alterar(m: ModeloJustificativa, **campos) -> None:
 
 
 def carregar_iniciais(sessao: Session, arquivo: Path = ARQUIVO_INICIAL) -> int:
-    """Carrega os modelos iniciais como RASCUNHO (precisam de aprovação). Só se a biblioteca estiver vazia."""
-    if sessao.scalar(select(func.count()).select_from(ModeloJustificativa)):
-        return 0
-    modelos = json.loads(arquivo.read_text(encoding="utf-8"))
-    for m in modelos:
+    """Carrega como RASCUNHO (precisam de aprovação) os modelos iniciais que ainda não existem na
+    biblioteca, identificados pelo título. Modelos já existentes nunca são alterados."""
+    existentes = set(sessao.scalars(select(ModeloJustificativa.titulo)))
+    novos = 0
+    for m in json.loads(arquivo.read_text(encoding="utf-8")):
+        if m["titulo"] in existentes:
+            continue
         validar_modelo(sessao, m["codigo_cnae"], m["secao"], m["texto"])
         sessao.add(ModeloJustificativa(codigo_cnae=m["codigo_cnae"], secao=m["secao"], titulo=m["titulo"],
                                        texto=m["texto"], status="rascunho", versao=1,
+                                       nivel_texto=m.get("nivel_texto", "tecnico"),
                                        observacao="Modelo inicial do sistema. Revise antes de aprovar."))
+        novos += 1
     sessao.flush()
-    return len(modelos)
+    return novos

@@ -77,6 +77,7 @@ class TextoSaida(BaseModel):
     origem: str
     status: str
     aprovado_em: datetime | None
+    nivel: str | None = None
 
 
 class DocumentoSaida(BaseModel):
@@ -97,6 +98,7 @@ class VersaoSaida(BaseModel):
     itens: list[ItemSaida]
     receitas_mensais: list[Decimal | None]
     textos: dict[str, TextoSaida]
+    informacoes: dict[str, dict] = {}
     total_produtos: Decimal
     total_meses: Decimal
     diferenca: Decimal
@@ -146,6 +148,7 @@ def _saida(sessao, d: Demonstrativo) -> DemonstrativoSaida:
             cnae=v.cnae, itens=[ItemSaida.model_validate(i) for i in v.itens],
             receitas_mensais=[r.receita_prevista for r in sorted(v.receitas, key=lambda r: r.mes)],
             textos={t.secao: TextoSaida.model_validate(t) for t in v.textos},
+            informacoes=servico.informacoes(v),
             total_produtos=tp, total_meses=tm, diferenca=tm - tp, motivo_diferenca=v.motivo_diferenca,
             hash_conteudo=v.hash_conteudo, documentos=[DocumentoSaida.model_validate(x) for x in docs]),
         pendencias=[Pend(**p.__dict__) for p in servico.pendencias(d)])

@@ -38,8 +38,11 @@ def test_cnae_inexistente_e_recusado(c):
 def test_modelos_iniciais_entram_como_rascunho(c):
     h = _token(c)
     todos = c.get("/modelos", headers=h).json()
-    assert len(todos) == 15 and {m["status"] for m in todos} == {"rascunho"}
-    assert all(m["lacunas"] > 0 for m in todos)                       # nenhum fato pronto: só lacunas
+    assert len(todos) == 27 and {m["status"] for m in todos} == {"rascunho"}
+    # nenhum fato pronto: o fato do cliente vem de lacuna ou de campo do questionário do demonstrativo
+    from app.justificativas import CAMPOS
+    assert all(m["lacunas"] > 0 or any(f"{{{{{k}}}}}" in m["texto"] for k in CAMPOS) for m in todos)
+    assert {m["nivel_texto"] for m in todos} == {"sintetico", "tecnico", "completo"}
     assert {m["nivel"] for m in todos} == {"geral", "divisao"}
 
 
@@ -83,7 +86,10 @@ def test_uso_no_demonstrativo_com_lacunas(c):
     _aprovar_todos(c, h)
     sug = c.get(f"/demonstrativos/{did}/modelos", params={"secao": "canais_venda"}, headers=h).json()
     # do mais específico (divisão 47) ao geral
-    assert [s["modelo"]["codigo_cnae"] for s in sug] == ["47", "*"]
+    assert [s["modelo"]["codigo_cnae"] for s in sug] == ["47", "*", "*", "*", "*"]
+    tecnico = c.get(f"/demonstrativos/{did}/modelos", params={"secao": "canais_venda", "nivel_texto": "sintetico"},
+                    headers=h).json()
+    assert [s["modelo"]["titulo"] for s in tecnico] == ["Canais (sintético, com dados informados)"]
     assert "FORTALEZA - CE" in sug[0]["texto_preenchido"] and sug[0]["lacunas"]
     # CNAE informado no demonstrativo prevalece sobre o da empresa
     c.put(f"/demonstrativos/{did}/conteudo", headers=h, json={"cnae": "5611-2/01", "atividade": "Restaurante"})

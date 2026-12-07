@@ -21,7 +21,7 @@ from app.config import config
 from app.demonstrativo.dados import DadosDemonstrativo, Representante
 from app.excel.gerador import gerar
 from app.models import (SECOES, CenarioProjecao, Demonstrativo, DemonstrativoVersao, DocumentoGerado,
-                        ItemProduto, MemoriaCalculo, ReceitaMensal, SazonalidadeCnae, TextoSecao)
+                        InformacaoSecao, ItemProduto, MemoriaCalculo, ReceitaMensal, SazonalidadeCnae, TextoSecao)
 from app.validacao.demonstrativo import LACUNA, Pendencia, validar
 
 
@@ -197,8 +197,9 @@ def retificar(d: Demonstrativo, usuario_id: int) -> DemonstrativoVersao:
                                                              resultado=m.resultado) for m in c.memoria])
                      for c in ant.cenarios]
     # O quadro J39 vira "Justificativa para o Ajuste das Receitas": começa vazio, para ser escrito.
-    nova.textos = [TextoSecao(secao=t.secao, texto=t.texto, origem=t.origem, status="editado")
+    nova.textos = [TextoSecao(secao=t.secao, texto=t.texto, origem=t.origem, status="editado", nivel=t.nivel)
                    for t in ant.textos if t.secao != "comentario_receita"]
+    nova.informacoes = [InformacaoSecao(secao=i.secao, dados=dict(i.dados)) for i in ant.informacoes]
     d.versoes.append(nova)
     d.versao_atual = nova.numero
     d.status = "rascunho"
@@ -260,8 +261,29 @@ def contexto_biblioteca(sessao: Session, d: Demonstrativo) -> dict[str, str]:
     v = versao_atual(d)
     codigo = v.cnae or d.empresa.cnae_principal or ""
     sub = cnae.obter(sessao, codigo)
+    from app import justificativas
     return {"empresa": d.empresa.razao_social, "municipio_uf": d.empresa.municipio_uf,
-            "atividade": v.atividade or "", "cnae": codigo, "cnae_descricao": sub.descricao if sub else ""}
+            "atividade": v.atividade or "", "cnae": codigo, "cnae_descricao": sub.descricao if sub else "",
+            **justificativas.variaveis(informacoes(v))}
+
+
+def informacoes(v: DemonstrativoVersao) -> dict[str, dict]:
+    return {i.secao: dict(i.dados) for i in v.informacoes}
+
+
+def salvar_informacoes(d: Demonstrativo, secao: str, dados: dict) -> dict:
+    """Grava os dados reais de um campo (questionário). O histórico registra cada mudança."""
+    from app import justificativas
+    from app.models import InformacaoSecao
+    exigir_editavel(d)
+    limpos = justificativas.validar(secao, dados)
+    v = versao_atual(d)
+    atual = next((i for i in v.informacoes if i.secao == secao), None)
+    if atual is None:
+        v.informacoes.append(InformacaoSecao(secao=secao, dados=limpos))
+    elif atual.dados != limpos:
+        atual.dados = limpos
+    return limpos
 
 
 def usar_modelo(sessao: Session, d: Demonstrativo, modelo) -> TextoSecao:
@@ -276,6 +298,7 @@ def usar_modelo(sessao: Session, d: Demonstrativo, modelo) -> TextoSecao:
         t = TextoSecao(secao=modelo.secao, texto=texto)
         v.textos.append(t)
     t.texto, t.origem, t.status, t.aprovado_por, t.aprovado_em = texto, "biblioteca", "sugerido", None, None
+    t.nivel = modelo.nivel_texto
     return t
 
 
@@ -285,8 +308,13 @@ def dados_para_ia(sessao: Session, d: Demonstrativo) -> dict:
     ctx = contexto_biblioteca(sessao, d)
     cenario = v.cenarios[0] if v.cenarios else None
     f = lambda x: format(x, "f") if x is not None else None  # noqa: E731
+    from app import cnae as tabela
+    secundarios = [c.descricao for c in d.empresa.cnaes if c.tipo == "secundario" and c.descricao]
+    sub = tabela.obter(sessao, ctx["cnae"]) if ctx["cnae"] else None
     return {
         "tipo": v.tipo, "atividade": v.atividade or "", "cnae": ctx["cnae"] or None,
+        "cnae_divisao": sub.divisao_descricao if sub else None,
+        "atividades_secundarias": secundarios,
         "cnae_descricao": ctx["cnae_descricao"] or None, "municipio_uf": d.empresa.municipio_uf,
         "itens": [{"nome": i.nome, "quantidade_ano": f(i.quantidade_ano), "valor_unitario": f(i.valor_unitario),
                    "valor_total": f(i.valor_total)} for i in v.itens],
@@ -297,25 +325,38 @@ def dados_para_ia(sessao: Session, d: Demonstrativo) -> dict:
     }
 
 
-def gerar_texto_ia(sessao: Session, d: Demonstrativo, secao: str, instrucoes: str | None, usuario_id: int):
-    """Gera RASCUNHO com IA para uma seção e registra o uso (pacote enviado e resposta)."""
-    from app import biblioteca, ia
+def gerar_texto_ia(sessao: Session, d: Demonstrativo, secao: str, instrucoes: str | None, usuario_id: int,
+                   nivel: str = "tecnico"):
+    """Gera RASCUNHO com IA para uma seção, no nível pedido, a partir só dos dados informados.
+    Confere os números do texto contra o pacote enviado e registra tudo em UsoIA."""
+    from app import biblioteca, ia, justificativas
     from app.models import UsoIA
     exigir_editavel(d)
     if secao not in SECOES:
         raise ValueError(f"Seção desconhecida: {secao}")
+    if nivel not in justificativas.NIVEIS_TEXTO:
+        raise ValueError(f"Nível desconhecido: {nivel}")
     v = versao_atual(d)
     dados = dados_para_ia(sessao, d)
+    info = informacoes(v).get(secao, {})
     ctx = {**contexto_biblioteca(sessao, d), "empresa": "a empresa"}
-    modelos = [biblioteca.preencher(m.texto, ctx) for m in biblioteca.aplicaveis(sessao, dados["cnae"], secao)[:2]]
+    aplic = biblioteca.aplicaveis(sessao, dados["cnae"], secao)
+    aplic = sorted(aplic, key=lambda m: m.nivel_texto != nivel)        # mesmo nível primeiro, mantendo a ordem
+    modelos = [biblioteca.preencher(m.texto, ctx) for m in aplic[:2]]
     atual = next((t for t in v.textos if t.secao == secao), None)
-    pacote = ia.montar_pacote(secao, dados, atual.texto if atual else "", modelos, instrucoes)
+    pacote = ia.montar_pacote(secao, dados, atual.texto if atual else "", modelos, instrucoes,
+                              informacoes=justificativas.para_ia(info) if info else {}, nivel=nivel)
     r = ia.gerar(pacote)
+    r.verificacao = {"numeros_sem_fonte": justificativas.numeros_sem_fonte(r.texto, pacote),
+                     "lacunas": ia.lacunas_no_texto(r.texto), "caracteres": len(r.texto),
+                     "limite": pacote["limite_caracteres"], "sem_dados_da_secao": not info}
     if atual is None:
         atual = TextoSecao(secao=secao, texto=r.texto)
         v.textos.append(atual)
     atual.texto, atual.origem, atual.status, atual.aprovado_por, atual.aprovado_em = r.texto, "ia", "sugerido", None, None
-    uso = UsoIA(versao_id=v.id, secao=secao, modelo=r.modelo, usuario_id=usuario_id, tokens=r.tokens,
-                prompt_resumo=json.dumps(pacote, ensure_ascii=False), resposta=r.resposta_bruta)
+    atual.nivel = nivel
+    uso = UsoIA(versao_id=v.id, secao=secao, modelo=r.modelo, usuario_id=usuario_id, tokens=r.tokens, nivel=nivel,
+                prompt_resumo=json.dumps(pacote, ensure_ascii=False), resposta=r.resposta_bruta,
+                verificacao=r.verificacao)
     sessao.add(uso)
     return r

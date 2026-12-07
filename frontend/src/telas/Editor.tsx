@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Demonstrativo, type GeracaoIA, type Historico, type Profissional, type Sugestao, type UsoIA } from '../api'
+import { api, type CampoQuestionario, type Demonstrativo, type GeracaoIA, type Historico, type NivelTexto, type Profissional,
+  type Questionarios, type Sugestao, type UsoIA } from '../api'
 import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS, valorHistorico } from '../formato'
 import CampoCnae from './CampoCnae'
 import Projetor from './Projetor'
@@ -174,12 +175,16 @@ function Textos({ d, editavel, executar }: Props) {
   const [gerando, setGerando] = useState('')
   const [ultima, setUltima] = useState<Record<string, GeracaoIA>>({})
   const [usos, setUsos] = useState<UsoIA[]>([])
+  const [quest, setQuest] = useState<Questionarios | null>(null)
+  const [niveis, setNiveis] = useState<Record<string, NivelTexto>>(() =>
+    Object.fromEntries(SECOES.map((s) => [s.chave, d.versao.textos[s.chave]?.nivel ?? 'tecnico'])))
+  useEffect(() => { api.questionarios().then(setQuest).catch(() => setQuest(null)) }, [])
   useEffect(() => { api.statusIA().then(setIa).catch(() => setIa(null)) }, [])
   useEffect(() => { api.usoIA(d.id).then(setUsos).catch(() => setUsos([])) }, [d])
   async function gerar(secao: string) {
     setGerando(secao)
     const caixa: { r?: GeracaoIA } = {}
-    await executar(async () => { caixa.r = await api.gerarIA(d.id, secao, instrucoes); return caixa.r.demonstrativo },
+    await executar(async () => { caixa.r = await api.gerarIA(d.id, secao, instrucoes, niveis[secao]); return caixa.r.demonstrativo },
       'Rascunho gerado pela IA. Revise, complete as lacunas, salve e aprove.')
     if (caixa.r) { setUltima({ ...ultima, [secao]: caixa.r }); setIaAberta(''); setInstrucoes('') }
     setGerando('')
@@ -207,7 +212,15 @@ function Textos({ d, editavel, executar }: Props) {
               <strong>{titulo(s.chave, s.titulo)}</strong>
               {t && <span className={`selo ${t.status}`}>{STATUS[t.status]}</span>}
             </div>
-            {t && <span className="suave">Origem: {t.origem === 'biblioteca' ? 'biblioteca de modelos' : t.origem === 'ia' ? 'IA' : 'digitado'}</span>}
+            {t && <span className="suave">Origem: {t.origem === 'biblioteca' ? 'biblioteca de modelos' : t.origem === 'ia' ? 'IA' : 'digitado'}
+              {t.nivel && ` · nível ${quest?.niveis[t.nivel] ?? t.nivel}`}</span>}
+            {quest?.secoes[s.chave] && <DadosSecao d={d} secao={s.chave} campos={quest.secoes[s.chave]} editavel={editavel} executar={executar} />}
+            {editavel && quest && <div className="linha niveis" role="radiogroup" aria-label={`Nível do texto: ${s.titulo}`}>
+              <span className="suave">Nível do texto:</span>
+              {(Object.entries(quest.niveis) as [NivelTexto, string][]).map(([k, v]) => (
+                <label key={k} className="marcar"><input type="radio" name={`nivel-${s.chave}`} checked={niveis[s.chave] === k}
+                  onChange={() => setNiveis({ ...niveis, [s.chave]: k })} />{v}</label>))}
+            </div>}
             <textarea rows={s.linhas} value={textos[s.chave]} disabled={!editavel} aria-label={s.titulo}
               onChange={(e) => setTextos({ ...textos, [s.chave]: e.target.value })} />
             {lacunas(textos[s.chave]).length > 0 && <p className="aviso lacunas">Complete com dados reais do cliente antes de aprovar: {lacunas(textos[s.chave]).join(' · ')}</p>}
@@ -216,16 +229,22 @@ function Textos({ d, editavel, executar }: Props) {
             {editavel && ia?.habilitada && <button type="button" className="link biblioteca" onClick={() => setIaAberta(iaAberta === s.chave ? '' : s.chave)}>
               {iaAberta === s.chave ? 'Fechar IA' : 'Gerar rascunho com IA'}</button>}
             {iaAberta === s.chave && <div className="painel-ia">
-              <p className="suave">A IA recebe só dados do negócio (atividade, CNAE, município, produtos, receitas, projeção, texto atual e modelos aprovados).
-                Nome da empresa, CNPJ/CPF e representantes não são enviados. O que faltar volta como lacuna.</p>
+              <p className="suave">A IA recebe só dados do negócio: atividade e CNAEs do cadastro, município, produtos, receitas, projeção,
+                os <strong>dados informados nesta seção</strong>, o texto atual e modelos aprovados. Nome da empresa, CNPJ/CPF e representantes
+                não são enviados. Clientes, contratos, experiência e recursos só entram se estiverem nos dados informados; o resto volta como lacuna.</p>
               <label>Orientação opcional<input value={instrucoes} maxLength={1000} onChange={(e) => setInstrucoes(e.target.value)}
                 placeholder="Ex.: destacar que o movimento cresce no fim do ano" /></label>
-              <button type="button" disabled={!!gerando} onClick={() => gerar(s.chave)}>{gerando === s.chave ? 'Gerando…' : 'Gerar rascunho'}</button>
+              <button type="button" disabled={!!gerando} onClick={() => gerar(s.chave)}>{gerando === s.chave ? 'Gerando…' : `Gerar rascunho (${quest?.niveis[niveis[s.chave]] ?? ''})`}</button>
             </div>}
+            {ultima[s.chave] && t?.origem === 'ia' && ultima[s.chave].verificacao?.numeros_sem_fonte.length > 0 &&
+              <p className="erro conferencia">Confira antes de aprovar: o texto cita {ultima[s.chave].verificacao.numeros_sem_fonte.join(', ')}, que não
+                aparece(m) nos dados informados. Corrija ou apague se não for um dado real.</p>}
+            {ultima[s.chave] && t?.origem === 'ia' && ultima[s.chave].verificacao?.sem_dados_da_secao &&
+              <p className="aviso">Nenhum dado foi informado nesta seção: preencha "Dados reais desta seção" para a IA ter fatos do cliente.</p>}
             {ultima[s.chave] && t?.origem === 'ia' && <details className="detalhe-ia"><summary>O que a IA usou ({ultima[s.chave].modelo})</summary>
               <p><strong>Fatos do demonstrativo usados:</strong> {ultima[s.chave].fatos_usados.join('; ') || 'nenhum'}</p>
               <p><strong>Lacunas para completar:</strong> {ultima[s.chave].lacunas.join('; ') || 'nenhuma'}</p></details>}
-            {aberta === s.chave && <Modelos d={d} secao={s.chave} usar={(mid) =>
+            {aberta === s.chave && <Modelos d={d} secao={s.chave} nivel={niveis[s.chave]} usar={(mid) =>
               executar(() => api.usarModelo(d.id, s.chave, mid), 'Modelo aplicado. Complete as lacunas, salve e aprove.').then(() => setAberta(''))} />}
             <div className="linha entre">
               <span className="suave">{textos[s.chave].length} caracteres{pend ? ` · ${pend.mensagem}` : ''}</span>
@@ -238,9 +257,11 @@ function Textos({ d, editavel, executar }: Props) {
       {editavel && <button onClick={() => executar(() => api.salvar(d.id, { textos }), 'Textos salvos. Aprove cada um.')}>Salvar textos</button>}
       {ia && !ia.habilitada && <p className="suave">Geração por IA desligada neste servidor (defina ANTHROPIC_API_KEY para ligar).</p>}
       {usos.length > 0 && <details className="detalhe-ia"><summary>Registro de uso da IA ({usos.length})</summary>
-        <table><thead><tr><th>Quando</th><th>Seção</th><th>Modelo</th><th className="num">Tokens</th><th>Enviado</th></tr></thead>
-          <tbody>{usos.map((u) => <tr key={u.id}><td>{new Date(u.data_hora).toLocaleString('pt-BR')}</td><td>{u.secao}</td><td>{u.modelo}</td>
-            <td className="num">{u.tokens ?? ''}</td><td><details><summary>ver dados</summary><pre className="pacote">{u.prompt_resumo}</pre></details></td></tr>)}</tbody></table>
+        <table><thead><tr><th>Quando</th><th>Seção</th><th>Nível</th><th>Modelo</th><th className="num">Tokens</th><th>Conferência</th><th>Enviado</th></tr></thead>
+          <tbody>{usos.map((u) => <tr key={u.id}><td>{new Date(u.data_hora).toLocaleString('pt-BR')}</td><td>{u.secao}</td>
+            <td>{u.nivel ? quest?.niveis[u.nivel] ?? u.nivel : ''}</td><td>{u.modelo}</td>
+            <td className="num">{u.tokens ?? ''}</td>
+            <td>{u.verificacao ? (u.verificacao.numeros_sem_fonte.length ? `números sem fonte: ${u.verificacao.numeros_sem_fonte.join(', ')}` : 'ok') : ''}</td><td><details><summary>ver dados</summary><pre className="pacote">{u.prompt_resumo}</pre></details></td></tr>)}</tbody></table>
       </details>}
     </div>
   )
@@ -301,15 +322,15 @@ function Revisao({ d, executar }: Props) {
   )
 }
 
-function Modelos({ d, secao, usar }: { d: Demonstrativo; secao: string; usar: (mid: number) => void }) {
+function Modelos({ d, secao, nivel, usar }: { d: Demonstrativo; secao: string; nivel: NivelTexto; usar: (mid: number) => void }) {
   const [lista, setLista] = useState<Sugestao[] | null>(null)
-  useEffect(() => { api.sugestoes(d.id, secao).then(setLista).catch(() => setLista([])) }, [d.id, secao])
+  useEffect(() => { api.sugestoes(d.id, secao, nivel).then(setLista).catch(() => setLista([])) }, [d.id, secao, nivel, d.versao.informacoes])
   const cnae = d.versao.cnae ?? d.empresa.cnae_principal
   if (!lista) return <p className="suave">Carregando modelos…</p>
   return (
     <div className="modelos">
       {!cnae && <p className="aviso">Informe o CNAE na Identificação para ver modelos específicos da atividade.</p>}
-      {lista.length === 0 && <p className="suave">Nenhum modelo aprovado para esta seção. Cadastre e aprove em Biblioteca.</p>}
+      {lista.length === 0 && <p className="suave">Nenhum modelo aprovado para esta seção neste nível de texto. Cadastre e aprove em Biblioteca.</p>}
       {lista.map((s) => (
         <div key={s.modelo.id} className="modelo">
           <div className="linha entre"><strong>{s.modelo.titulo}</strong>
@@ -322,9 +343,41 @@ function Modelos({ d, secao, usar }: { d: Demonstrativo; secao: string; usar: (m
   )
 }
 
+// Dados reais do campo: a única fonte de fatos do cliente para a IA e para os modelos da biblioteca.
+function DadosSecao({ d, secao, campos, editavel, executar }: { d: Demonstrativo; secao: string; campos: CampoQuestionario[]
+  editavel: boolean; executar: Props['executar'] }) {
+  const salvos = d.versao.informacoes?.[secao] ?? {}
+  const [valores, setValores] = useState<Record<string, unknown>>(salvos)
+  useEffect(() => { setValores(d.versao.informacoes?.[secao] ?? {}) }, [d.versao.informacoes, secao])
+  const preenchidos = Object.keys(salvos).length
+  const muda = (k: string, v: unknown) => setValores({ ...valores, [k]: v })
+  return (
+    <details className="dados-secao" open={!preenchidos && editavel}>
+      <summary>Dados reais desta seção ({preenchidos ? `${preenchidos} de ${campos.length} informados` : 'nada informado'})</summary>
+      <p className="suave">Informe só o que é real e comprovável. A IA e os modelos usam apenas estes dados; o que ficar em branco vira lacuna.</p>
+      {campos.map((c) => (
+        <div key={c.chave} className="campo-dado">
+          {c.tipo === 'multipla' ? <fieldset disabled={!editavel}><legend>{c.rotulo}</legend>
+            {c.opcoes!.map((o) => { const marcados = (valores[c.chave] as string[] | undefined) ?? []
+              return <label key={o} className="marcar"><input type="checkbox" checked={marcados.includes(o)}
+                onChange={(e) => muda(c.chave, e.target.checked ? [...marcados, o] : marcados.filter((x) => x !== o))} />{o}</label> })}
+          </fieldset>
+          : c.tipo === 'opcao' ? <label>{c.rotulo}<select disabled={!editavel} value={(valores[c.chave] as string) ?? ''}
+              onChange={(e) => muda(c.chave, e.target.value)}><option value="">—</option>{c.opcoes!.map((o) => <option key={o}>{o}</option>)}</select></label>
+          : <label>{c.rotulo}<input disabled={!editavel} className={c.tipo === 'texto' ? '' : 'num'} placeholder={c.ajuda ?? ''}
+              value={c.tipo === 'moeda' && typeof valores[c.chave] === 'string' && /^\d+\.\d{2}$/.test(valores[c.chave] as string)
+                ? moeda(valores[c.chave] as string) : String(valores[c.chave] ?? '')}
+              onChange={(e) => muda(c.chave, e.target.value)} /></label>}
+        </div>))}
+      {editavel && <button type="button" className="secundario" onClick={() => executar(() => api.salvarInformacoes(d.id, secao, valores),
+        'Dados da seção salvos.')}>Salvar dados desta seção</button>}
+    </details>
+  )
+}
+
 const ENTIDADES: Record<string, string> = {
   demonstrativo: 'Demonstrativo', demonstrativo_versao: 'Versão', item_produto: 'Produto/serviço', receita_mensal: 'Receita do mês',
-  texto_secao: 'Texto', cenario_projecao: 'Projeção', documento_gerado: 'Documento emitido',
+  texto_secao: 'Texto', cenario_projecao: 'Projeção', documento_gerado: 'Documento emitido', informacao_secao: 'Dados da seção',
 }
 const ACOES: Record<string, string> = { criar: 'incluiu', alterar: 'alterou', excluir: 'removeu' }
 

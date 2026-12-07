@@ -82,3 +82,12 @@ tr.selecionada td { background: #f7eef3; }
 label.marcar { display: flex; flex-direction: row; gap: 8px; align-items: center; justify-content: flex-start; }
 label.marcar input { width: auto; }
 table.historico { font-size: 13px; }
+/* Justificativas: dados reais por seção e níveis de texto */
+.dados-secao { border: 1px solid #e3d3dc; border-radius: 6px; padding: 8px 12px; margin: 8px 0; background: #fcf9fb; }
+.dados-secao summary { cursor: pointer; font-weight: 500; color: var(--bnb); }
+.dados-secao fieldset { border: none; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.dados-secao legend { font-size: 14px; margin-bottom: 4px; width: 100%; }
+.dados-secao label.marcar { margin-bottom: 0; }
+.linha.niveis { gap: 16px; margin: 6px 0; }
+.linha.niveis label.marcar { margin-bottom: 0; }
+p.conferencia { font-size: 14px; }

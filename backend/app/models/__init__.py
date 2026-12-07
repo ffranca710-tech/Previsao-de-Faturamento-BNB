@@ -153,6 +153,7 @@ class DemonstrativoVersao(Base):
     receitas: Mapped[list[ReceitaMensal]] = relationship(cascade="all, delete-orphan", order_by="ReceitaMensal.mes")
     textos: Mapped[list[TextoSecao]] = relationship(cascade="all, delete-orphan")
     cenarios: Mapped[list[CenarioProjecao]] = relationship(cascade="all, delete-orphan")
+    informacoes: Mapped[list[InformacaoSecao]] = relationship(cascade="all, delete-orphan")
     __table_args__ = (UniqueConstraint("demonstrativo_id", "numero"),
                       CheckConstraint("tipo in ('original','retificadora')", name="ck_versao_tipo"))
 
@@ -194,6 +195,19 @@ class TextoSecao(Base):
     status: Mapped[str] = mapped_column(String(10), default="sugerido")     # sugerido | editado | aprovado
     aprovado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     aprovado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    nivel: Mapped[str | None] = mapped_column(String(10))                # sintetico | tecnico | completo
+    __table_args__ = (UniqueConstraint("versao_id", "secao"),)
+
+
+class InformacaoSecao(Base):
+    """Dados reais informados pelo usuário para um campo de justificativa (questionário).
+    São a única fonte de fatos do campo para a IA e para os modelos da biblioteca."""
+    __tablename__ = "informacao_secao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    versao_id: Mapped[int] = mapped_column(ForeignKey("demonstrativo_versao.id", ondelete="CASCADE"), index=True)
+    secao: Mapped[str] = mapped_column(String(30))
+    dados: Mapped[dict] = mapped_column(JSON)
+    atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
     __table_args__ = (UniqueConstraint("versao_id", "secao"),)
 
 
@@ -253,6 +267,7 @@ class ModeloJustificativa(Base):
     aprovado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     aprovado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora)
+    nivel_texto: Mapped[str] = mapped_column(String(10), default="tecnico", server_default="tecnico")
 
 
 class SazonalidadeCnae(Base):
@@ -310,6 +325,8 @@ class UsoIA(Base):
     tokens: Mapped[int | None] = mapped_column(Integer)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     data_hora: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    nivel: Mapped[str | None] = mapped_column(String(10))
+    verificacao: Mapped[dict | None] = mapped_column(JSON)        # números sem fonte, lacunas, tamanho
 
 
 class DocumentoGerado(Base):

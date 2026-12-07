@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from app.config import config
@@ -47,7 +47,9 @@ experiência, prazos, percentuais ou origem de recursos.
 Valores em reais no formato R$ 1.234,56.
 4. Respeite o limite de caracteres informado: a caixa do modelo do banco corta o excesso na impressão.
 5. Se houver texto atual ou modelo da biblioteca, aproveite a estrutura e os fatos deles.
-6. Em "fatos_usados", liste cada fato do pacote que aparece no texto; em "lacunas", explique cada lacuna."""
+6. Em "fatos_usados", liste cada fato do pacote que aparece no texto; em "lacunas", explique cada lacuna.
+7. Os fatos próprios da seção (canais, clientes, contratos, experiência, formação, recursos e sua origem) vêm SOMENTE de "informacoes_da_secao", que o usuário preencheu. Não deduza esses fatos da atividade, do CNAE, dos produtos ou dos modelos: se não estiverem informados, escreva a lacuna. Nunca cite cliente, contrato, valor, prazo, curso, ano ou percentual que não esteja no pacote.
+8. Siga o nível pedido em "nivel_texto" (sintético, técnico ou completo) e o limite de caracteres dele."""
 
 ESQUEMA = {
     "type": "object",
@@ -78,6 +80,7 @@ class Resultado:
     tokens: int | None
     pacote: dict
     resposta_bruta: str
+    verificacao: dict = field(default_factory=dict)
 
 
 def limpar(texto: str | None) -> str:
@@ -94,16 +97,22 @@ def limite_caracteres(secao: str) -> int:
 
 
 def montar_pacote(secao: str, dados: dict[str, Any], texto_atual: str, modelos: list[str],
-                  instrucoes: str | None) -> dict:
+                  instrucoes: str | None, informacoes: dict | None = None, nivel: str = "tecnico") -> dict:
     """Pacote enviado à IA: lista fechada de campos, nada de razão social, CNPJ, CPF ou representantes."""
+    from app import justificativas
+    limpo = lambda x: limpar(x) if isinstance(x, str) else [limpar(i) for i in x] if isinstance(x, list) else x  # noqa: E731
     return {
         "secao": TITULO_RETIFICADORA if dados.get("tipo") == "retificadora" and secao == "comentario_receita"
         else TITULOS[secao],
-        "limite_caracteres": limite_caracteres(secao),
+        "limite_caracteres": justificativas.limite(secao, nivel, int(limite_caracteres(secao) / 0.9)),
+        "nivel_texto": justificativas.NIVEIS_TEXTO[nivel]["instrucao"],
+        "informacoes_da_secao": {k: limpo(v) for k, v in (informacoes or {}).items()},
         "tipo_demonstrativo": dados.get("tipo"),
         "atividade": limpar(dados.get("atividade")),
         "cnae": dados.get("cnae"),
         "cnae_descricao": dados.get("cnae_descricao"),
+        "cnae_divisao": dados.get("cnae_divisao"),
+        "atividades_secundarias": dados.get("atividades_secundarias") or [],
         "municipio_uf": dados.get("municipio_uf"),
         "produtos_servicos": [{"nome": limpar(i["nome"]), "quantidade_ano": i["quantidade_ano"],
                                "valor_unitario": i["valor_unitario"], "valor_total": i["valor_total"]}

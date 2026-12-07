@@ -12,11 +12,16 @@ export type HistoricoEmpresa = { entidade: string; acao: string; campo: string |
   valor_novo: string | null; usuario: string | null; motivo: string | null; data_hora: string }
 export type Profissional = { id: number; nome: string; conselho: string; registro: string; uf: string; texto_modelo: string }
 export type Item = { ordem?: number; nome: string; quantidade_ano: string | null; valor_unitario: string | null; valor_total?: string | null }
-export type Texto = { secao: string; texto: string; origem: string; status: 'sugerido' | 'editado' | 'aprovado'; aprovado_em: string | null }
+export type Texto = { secao: string; texto: string; origem: string; status: 'sugerido' | 'editado' | 'aprovado'; aprovado_em: string | null; nivel: NivelTexto | null }
+export type NivelTexto = 'sintetico' | 'tecnico' | 'completo'
+export type CampoQuestionario = { chave: string; rotulo: string; tipo: 'texto' | 'multipla' | 'opcao' | 'moeda' | 'inteiro'; opcoes?: string[]; ajuda?: string }
+export type Questionarios = { secoes: Record<string, CampoQuestionario[]>; niveis: Record<NivelTexto, string> }
+export type Verificacao = { numeros_sem_fonte: string[]; lacunas: string[]; caracteres: number; limite: number; sem_dados_da_secao: boolean }
 export type Documento = { id: number; tipo: 'xlsx' | 'pdf' | 'xls'; sha256: string; versao_modelo_bnb: string; gerado_em: string }
 export type Versao = {
   numero: number; tipo: 'original' | 'retificadora'; data_demonstrativo: string | null; atividade: string | null
   cnae: string | null; itens: Item[]; receitas_mensais: (string | null)[]; textos: Record<string, Texto>
+  informacoes: Record<string, Record<string, unknown>>
   total_produtos: string; total_meses: string; diferenca: string; motivo_diferenca: string | null
   hash_conteudo: string | null; documentos: Documento[]
 }
@@ -56,12 +61,12 @@ export type PreviaCnae = {
 export type TabelaCnae = { versao: string; subclasses: number; ativas: number; com_atividades: number; ultima_atualizacao: AtualizacaoCnae | null }
 export type Modelo = {
   id: number; codigo_cnae: string; nivel: 'subclasse' | 'classe' | 'divisao' | 'geral'; secao: string; titulo: string | null
-  texto: string; observacao: string | null; status: 'rascunho' | 'aprovado' | 'arquivado'; versao: number
+  texto: string; observacao: string | null; status: 'rascunho' | 'aprovado' | 'arquivado'; versao: number; nivel_texto: NivelTexto
   autor_id: number | null; aprovado_por: number | null; aprovado_em: string | null; lacunas: number
 }
 export type Sugestao = { modelo: Modelo; texto_preenchido: string; lacunas: string[] }
-export type GeracaoIA = { demonstrativo: Demonstrativo; fatos_usados: string[]; lacunas: string[]; modelo: string }
-export type UsoIA = { id: number; secao: string; modelo: string; tokens: number | null; data_hora: string; prompt_resumo: string; resposta: string }
+export type GeracaoIA = { demonstrativo: Demonstrativo; fatos_usados: string[]; lacunas: string[]; modelo: string; nivel: NivelTexto; verificacao: Verificacao }
+export type UsoIA = { id: number; secao: string; modelo: string; tokens: number | null; data_hora: string; prompt_resumo: string; resposta: string; nivel: NivelTexto | null; verificacao: Verificacao | null }
 export type Historico = { data_hora: string; usuario: string | null; entidade: string; entidade_id: string; acao: string
   campo: string | null; valor_anterior: string | null; valor_novo: string | null; motivo: string | null }
 export type Usuario = { id: number; nome: string; email: string; papel: 'admin' | 'contador' | 'revisor'; ativo: boolean }
@@ -154,12 +159,16 @@ export const api = {
   alterarModelo: (id: number, m: unknown) => json<Modelo>('PUT', `/modelos/${id}`, m),
   aprovarModelo: (id: number) => json<Modelo>('POST', `/modelos/${id}/aprovar`),
   arquivarModelo: (id: number) => json<Modelo>('POST', `/modelos/${id}/arquivar`),
-  sugestoes: (id: number, secao: string) => json<Sugestao[]>('GET', `/demonstrativos/${id}/modelos?secao=${secao}`),
+  sugestoes: (id: number, secao: string, nivel = '') =>
+    json<Sugestao[]>('GET', `/demonstrativos/${id}/modelos?secao=${secao}${nivel ? `&nivel_texto=${nivel}` : ''}`),
+  questionarios: () => json<Questionarios>('GET', '/justificativas/questionarios'),
+  salvarInformacoes: (id: number, secao: string, dados: Record<string, unknown>) =>
+    json<Demonstrativo>('PUT', `/demonstrativos/${id}/informacoes/${secao}`, dados),
   usarModelo: (id: number, secao: string, mid: number) =>
     json<Demonstrativo>('POST', `/demonstrativos/${id}/textos/${secao}/usar-modelo/${mid}`),
   statusIA: () => json<{ habilitada: boolean; modelo: string }>('GET', '/ia/status'),
-  gerarIA: (id: number, secao: string, instrucoes: string) =>
-    json<GeracaoIA>('POST', `/demonstrativos/${id}/textos/${secao}/gerar-ia`, { instrucoes: instrucoes || null }),
+  gerarIA: (id: number, secao: string, instrucoes: string, nivel: NivelTexto = 'tecnico') =>
+    json<GeracaoIA>('POST', `/demonstrativos/${id}/textos/${secao}/gerar-ia`, { instrucoes: instrucoes || null, nivel }),
   usoIA: (id: number) => json<UsoIA[]>('GET', `/demonstrativos/${id}/uso-ia`),
   historico: (id: number) => json<Historico[]>('GET', `/demonstrativos/${id}/historico`),
   usuarios: () => json<Usuario[]>('GET', '/usuarios'),

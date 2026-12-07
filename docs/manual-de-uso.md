@@ -81,10 +81,23 @@ calcular** mostra o valor total de cada linha e o total geral, calculados pelo s
 
 ### 3.4 Textos
 São 5 quadros: comentários sobre a receita, canais de venda, clientes, experiência e origem dos
-recursos. Para cada um você pode:
-- **Digitar** o texto.
-- **Modelos da biblioteca:** escolher um modelo aprovado (do mais específico para o CNAE ao mais geral).
-- **Gerar rascunho com IA:** a IA escreve a partir dos dados do demonstrativo (se a chave da API estiver configurada).
+recursos. Em cada um:
+
+1. **Dados reais desta seção:** preencha o questionário do campo (canais usados e participação de
+   cada um; tipo e perfil dos clientes, área de atuação, contratos já firmados; anos de experiência,
+   formação, experiência anterior, equipe; valor, origem, disponibilidade e comprovação dos recursos
+   próprios) e clique em **Salvar dados desta seção**. Informe só o que é real: esses dados são a
+   única fonte de fatos do cliente para a IA e para os modelos.
+2. **Nível do texto:** escolha **Sintético** (1 a 2 frases), **Técnico** (linguagem de análise de
+   crédito, com os números informados) ou **Completo** (todos os fatos informados, até o limite da caixa).
+3. Escreva o texto de uma destas formas:
+   - **Digitar** o texto;
+   - **Modelos da biblioteca:** modelos aprovados do nível escolhido, do mais específico para o CNAE
+     ao mais geral, já preenchidos com o cadastro e com os dados informados;
+   - **Gerar rascunho com IA** no nível escolhido (se a chave da API estiver configurada).
+4. Leia a **conferência**: se a IA citar um número que não está nos dados informados (um valor, um
+   percentual, um ano), o sistema avisa em vermelho antes da aprovação. Pode ser uma conta feita a
+   partir dos dados (ex.: 40% de R$ 104.400,00) ou algo inventado: confira e corrija.
 
 Modelos e IA deixam lacunas como **[preencher: origem dos clientes]** onde falta um fato do cliente.
 Troque cada lacuna por informação real, clique em **Salvar textos** e depois em **Aprovar texto**.
@@ -109,8 +122,10 @@ original e seus arquivos continuam guardados.
 
 ## 5. Biblioteca de justificativas
 Em **Biblioteca**, crie modelos para uma seção e para todas as atividades, uma divisão, uma classe
-ou uma subclasse CNAE. Use os botões para inserir campos do cadastro ({{municipio_uf}}, {{atividade}}...)
-e lacunas [preencher: ]. Todo modelo nasce em rascunho; alterar gera nova versão, que precisa de
+ou uma subclasse CNAE, no nível sintético, técnico ou completo. Use os botões para inserir campos do
+cadastro ({{municipio_uf}}, {{atividade}}...), campos dos dados informados no demonstrativo
+({{canais}}, {{publico}}, {{anos_atividade}}, {{valor_recursos_proprios}}...) e lacunas
+[preencher: ]. Campo sem dado no demonstrativo vira lacuna automaticamente. Todo modelo nasce em rascunho; alterar gera nova versão, que precisa de
 nova aprovação. Modelos fora de uso podem ser arquivados.
 
 ## 6. Cópia de segurança

@@ -207,6 +207,7 @@ class ModeloEntrada(BaseModel):
     titulo: str = Field(min_length=3, max_length=120)
     texto: str = Field(min_length=1, max_length=2000)
     observacao: str | None = Field(default=None, max_length=1000)
+    nivel_texto: str = Field(default="tecnico", pattern=r"^(sintetico|tecnico|completo)$")
 
 
 class ModeloSaida(BaseModel):
@@ -223,6 +224,7 @@ class ModeloSaida(BaseModel):
     autor_id: int | None
     aprovado_por: int | None
     aprovado_em: datetime | None
+    nivel_texto: str = "tecnico"
     lacunas: int = 0
 
 
@@ -248,8 +250,10 @@ def _validar(sessao, dados: ModeloEntrada):
 
 @rotas.get("/modelos", response_model=list[ModeloSaida])
 def listar_modelos(sessao: SessaoDep, _: UsuarioDep, cnae_codigo: str | None = None, secao: str | None = None,
-                   status: str | None = None):
+                   status: str | None = None, nivel_texto: str | None = None):
     q = select(ModeloJustificativa)
+    if nivel_texto:
+        q = q.where(ModeloJustificativa.nivel_texto == nivel_texto)
     if cnae_codigo:
         q = q.where(ModeloJustificativa.codigo_cnae.in_(biblioteca.chaves(cnae_codigo)))
     if secao:
@@ -312,12 +316,16 @@ class SugestaoSaida(BaseModel):
 
 
 @rotas.get("/demonstrativos/{demonstrativo_id}/modelos", response_model=list[SugestaoSaida])
-def sugestoes(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep, secao: str | None = None):
-    """Modelos aprovados para o CNAE do demonstrativo (ou da empresa), do mais específico ao geral."""
+def sugestoes(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep, secao: str | None = None,
+              nivel_texto: str | None = None):
+    """Modelos aprovados para o CNAE do demonstrativo (ou da empresa), do mais específico ao geral,
+    já preenchidos com o cadastro e com os dados informados no questionário do campo."""
     d = _obter(sessao, demonstrativo_id)
     ctx = servico.contexto_biblioteca(sessao, d)
     saida = []
     for m in biblioteca.aplicaveis(sessao, ctx["cnae"] or None, secao):
+        if nivel_texto and m.nivel_texto != nivel_texto:
+            continue
         texto = biblioteca.preencher(m.texto, ctx)
         saida.append(SugestaoSaida(modelo=_modelo_saida(m), texto_preenchido=texto, lacunas=biblioteca.lacunas(texto)))
     return saida
@@ -339,6 +347,7 @@ def usar_modelo(demonstrativo_id: int, secao: str, mid: int, sessao: SessaoDep, 
 class GerarIAEntrada(BaseModel):
     instrucoes: str | None = Field(default=None, max_length=1000,
                                    description="Orientação opcional (ex.: 'destacar a sazonalidade do verão')")
+    nivel: str = Field(default="tecnico", pattern=r"^(sintetico|tecnico|completo)$")
 
 
 class GerarIASaida(BaseModel):
@@ -346,6 +355,8 @@ class GerarIASaida(BaseModel):
     fatos_usados: list[str]
     lacunas: list[str]
     modelo: str
+    nivel: str = "tecnico"
+    verificacao: dict = {}
 
 
 class UsoIASaida(BaseModel):
@@ -358,6 +369,30 @@ class UsoIASaida(BaseModel):
     data_hora: datetime
     prompt_resumo: str
     resposta: str
+    nivel: str | None = None
+    verificacao: dict | None = None
+
+
+@rotas.get("/justificativas/questionarios")
+def questionarios(_: UsuarioDep):
+    """Campos de dados reais de cada seção e os níveis de texto disponíveis."""
+    from app import justificativas
+    return {"secoes": justificativas.QUESTIONARIOS,
+            "niveis": {k: v["rotulo"] for k, v in justificativas.NIVEIS_TEXTO.items()}}
+
+
+@rotas.put("/demonstrativos/{demonstrativo_id}/informacoes/{secao}", response_model=DemonstrativoSaida)
+def salvar_informacoes(demonstrativo_id: int, secao: str, dados: dict, sessao: SessaoDep, u: EditorDep):
+    """Grava os dados reais informados para um campo de justificativa (questionário)."""
+    from app import justificativas
+    d = _obter(sessao, demonstrativo_id)
+    definir_contexto(sessao, u.id, f"Dados informados: {secao}")
+    try:
+        _transicao(lambda: servico.salvar_informacoes(d, secao, dados))
+    except justificativas.InformacaoInvalida as e:
+        raise HTTPException(422, str(e))
+    sessao.commit()
+    return _saida(sessao, d)
 
 
 @rotas.get("/ia/status")
@@ -376,13 +411,14 @@ def gerar_ia(demonstrativo_id: int, secao: str, dados: GerarIAEntrada, sessao: S
         raise HTTPException(422, f"Seção desconhecida: {secao}")
     definir_contexto(sessao, u.id, f"Rascunho gerado por IA ({secao})")
     try:
-        r = _transicao(lambda: servico.gerar_texto_ia(sessao, d, secao, dados.instrucoes, u.id))
+        r = _transicao(lambda: servico.gerar_texto_ia(sessao, d, secao, dados.instrucoes, u.id, dados.nivel))
     except ia.IAIndisponivel as e:
         raise HTTPException(503, str(e))
     except ia.IARecusou as e:
         raise HTTPException(422, str(e))
     sessao.commit()
-    return GerarIASaida(demonstrativo=_saida(sessao, d), fatos_usados=r.fatos_usados, lacunas=r.lacunas, modelo=r.modelo)
+    return GerarIASaida(demonstrativo=_saida(sessao, d), fatos_usados=r.fatos_usados, lacunas=r.lacunas, modelo=r.modelo,
+                        nivel=dados.nivel, verificacao=r.verificacao)
 
 
 @rotas.get("/demonstrativos/{demonstrativo_id}/uso-ia", response_model=list[UsoIASaida])
@@ -407,7 +443,7 @@ class HistoricoItem(BaseModel):
     motivo: str | None
 
 
-FILHAS = ("item_produto", "receita_mensal", "texto_secao", "cenario_projecao", "documento_gerado")
+FILHAS = ("item_produto", "receita_mensal", "texto_secao", "cenario_projecao", "documento_gerado", "informacao_secao")
 CAMPOS_TECNICOS = {"id", "versao_id", "demonstrativo_id", "hash_conteudo", "caminho"}
 
 

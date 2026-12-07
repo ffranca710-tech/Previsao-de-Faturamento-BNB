@@ -19,7 +19,7 @@ navegador: todo total exibido vem do servidor.
 | Pasta | Módulo | Responsabilidade |
 | --- | --- | --- |
 | `demonstrativo/` | 1. Gerador do Demonstrativo | Ciclo rascunho → aprovado → emitido → retificadora; pendências; integração dos outros módulos |
-| `biblioteca/`, `cnae/` | 2. Biblioteca por CNAE | Tabela CNAE 2.3, busca, modelos de texto versionados e aprovados |
+| `biblioteca/`, `cnae/`, `justificativas/` | 2. Biblioteca por CNAE | Tabela CNAE 2.3, busca, modelos de texto versionados e aprovados por nível, questionários de dados reais por campo e conferência contra invenção |
 | `calculo/` | 3. Projetor de 12 meses | Motor decimal (`motor.py`) e métodos de projeção com memória de cálculo (`projecao.py`) |
 | `excel/` | 4. Gerador Excel/PDF | Mapa de células, preenchimento do modelo mestre, regra de impressão da macro, dupla checagem, PDF |
 | `ia/` | Textos com IA | Pacote sem dados pessoais, chamada à API Claude, filtro de saída |
@@ -40,16 +40,18 @@ navegador: todo total exibido vem do servidor.
 
 ## Banco de dados
 
-Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE, 0003 CNAEs da empresa e atualizações da tabela). Tabelas principais:
+Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE, 0003 CNAEs da empresa e atualizações da tabela, 0004 justificativas). Tabelas principais:
 
 - Cadastros: `usuario`, `profissional`, `empresa` (com nome fantasia, observações, situação), `representante`,
   `empresa_cnae` (um CNAE principal, ordem 0, e até 99 secundários; código ligado por chave estrangeira à tabela oficial).
-- Demonstrativo: `demonstrativo`, `demonstrativo_versao`, `item_produto`, `receita_mensal`, `texto_secao`, `documento_gerado`.
+- Demonstrativo: `demonstrativo`, `demonstrativo_versao`, `item_produto`, `receita_mensal`, `texto_secao`
+  (com o nível do texto), `informacao_secao` (dados reais informados por campo de justificativa), `documento_gerado`.
 - Projetor: `cenario_projecao`, `memoria_calculo`, `sazonalidade_cnae`.
 - Biblioteca: `cnae_subclasse` (hierarquia seção > divisão > grupo > classe > subclasse, atividades e notas
   do IBGE quando importadas, situação ativa/desativada), `cnae_atualizacao` (cada carga: origem, arquivo,
   SHA-256, modo, contagens e o detalhe do que mudou), `modelo_justificativa`.
-- Auditoria: `historico_alteracao` (somente inserção, campo a campo, sem senha), `uso_ia`.
+- Auditoria: `historico_alteracao` (somente inserção, campo a campo, sem senha), `uso_ia` (pacote enviado,
+  resposta, nível e conferência de números sem fonte).
 - Modelo: `modelo_bnb`.
 
 Valores monetários: `NUMERIC(15,2)` e `Decimal` no Python (float é recusado). Arredondamento meio
