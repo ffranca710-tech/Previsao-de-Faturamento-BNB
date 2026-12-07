@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.0.1 · 07/12/2026 · Formato brasileiro dos valores
+- PDF gerado sempre com ponto no milhar e vírgula nos centavos (269.604,00), qualquer que seja o
+  idioma do servidor: o LibreOffice roda com perfil fixo em pt-BR (`app/excel/libreoffice.py`).
+- O .xlsx mantém o formato do modelo (#,##0.00), que o Excel brasileiro já mostra como 1.234,56.
+- Valores entram na planilha sempre como número, nunca como texto dependente do idioma.
+- Memória de cálculo, avisos de divergência e histórico na tela também no padrão brasileiro.
+
 ## 1.0.0 · 07/12/2026 · Etapa 7 (entrega)
 - Histórico de alterações do demonstrativo na tela (inclui linhas removidas, usuário e motivo).
 - Gestão de usuários pelo administrador (criar, mudar perfil, desativar) e troca da própria senha.

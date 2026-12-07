@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from app.excel import libreoffice
+
 import openpyxl
 
 from app.calculo.motor import CENTAVO, conferir
@@ -55,7 +57,7 @@ def _sha(caminho: Path) -> str:
 
 def _soffice(destino: Path, arquivo: Path, filtro: str) -> Path:
     with tempfile.TemporaryDirectory() as perfil:
-        subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless",
+        subprocess.run(["soffice", libreoffice.perfil(perfil), "--headless",
                         "--convert-to", filtro, "--outdir", str(destino), str(arquivo)],
                        check=True, capture_output=True, timeout=180)
     return destino / f"{arquivo.stem}.{filtro.split(':')[0]}"

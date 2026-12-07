@@ -12,6 +12,8 @@ from pathlib import Path
 
 import openpyxl
 
+from app.excel import libreoffice
+
 
 def recalcular(xlsx: Path, celulas: list[str], aba: str) -> dict[str, object]:
     with tempfile.TemporaryDirectory() as tmp:
@@ -21,7 +23,7 @@ def recalcular(xlsx: Path, celulas: list[str], aba: str) -> dict[str, object]:
         shutil.copy(xlsx, entrada)
         perfil = tmp / "perfil"
         subprocess.run(
-            ["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--calc",
+            ["soffice", libreoffice.perfil(perfil), "--headless", "--calc",
              "--convert-to", "xlsx:Calc MS Excel 2007 XML", "--outdir", str(tmp), str(entrada)],
             check=True, capture_output=True, timeout=180,
         )

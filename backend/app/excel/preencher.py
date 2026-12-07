@@ -17,6 +17,15 @@ class CelulaProtegida(Exception):
     pass
 
 
+def _numero(valor) -> Decimal:
+    """Valores entram na planilha como número, nunca como texto: um texto "1234.56"
+    seria lido de forma diferente conforme o idioma de quem abre o arquivo."""
+    try:
+        return valor if isinstance(valor, Decimal) else Decimal(str(valor))
+    except Exception as erro:  # noqa: BLE001
+        raise ValueError(f"Valor numérico inválido: {valor!r}") from erro
+
+
 def _gravar(ws, ref: str, valor, permitidas: set[str]):
     if ref not in permitidas:
         raise CelulaProtegida(f"{ref} não é célula de entrada do modelo.")
@@ -48,7 +57,8 @@ def preencher(dados: dict, mapa: MapaCelulas | None = None) -> openpyxl.Workbook
         for linha, reg in zip(cfg["linhas"], registros):
             for chave, col in cfg["colunas"].items():
                 if reg.get(chave) not in (None, ""):
-                    _gravar(ws, f"{col['coluna']}{linha}", reg[chave], permitidas)
+                    valor = reg[chave] if chave == "nome" or nome == "representantes" else _numero(reg[chave])
+                    _gravar(ws, f"{col['coluna']}{linha}", valor, permitidas)
 
     meses = dados.get("receitas_mensais")
     if meses is not None:
@@ -57,7 +67,7 @@ def preencher(dados: dict, mapa: MapaCelulas | None = None) -> openpyxl.Workbook
             raise ValueError("São exigidos 12 meses.")
         for ref, v in zip(celulas, meses):
             if v not in (None, ""):
-                _gravar(ws, ref, v, permitidas)
+                _gravar(ws, ref, _numero(v), permitidas)
     return wb
 
 

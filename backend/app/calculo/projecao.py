@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
+from app.calculo.formato import numero, reais
 from app.calculo.motor import MESES, ZERO, Numero, PassoMemoria, arredondar, dec
 
 UM = Decimal(1)
@@ -33,10 +34,6 @@ class Projecao:
     descricao: str
 
 
-def _fmt(x: Decimal) -> str:
-    return format(x.normalize(), "f") if x == x.to_integral() else format(x.quantize(Decimal("0.000001")).normalize(), "f")
-
-
 def repartir(total: Numero, pesos: list[Decimal], metodo: str, descricao: str) -> Projecao:
     total = arredondar(dec(total) or ZERO)
     if total < 0:
@@ -51,9 +48,9 @@ def repartir(total: Numero, pesos: list[Decimal], metodo: str, descricao: str) -
     if ultimo < 0:  # só aconteceria com pesos degenerados; nunca entregar mês negativo
         raise ParametroInvalido("Pesos geram arredondamento inconsistente; revise os parâmetros.")
     receitas.append(ultimo)
-    memoria = [PassoMemoria(m + 1, f"{total} × {_fmt(pesos[m])} / {_fmt(soma)} = {receitas[m]} (arredondado)", receitas[m])
+    memoria = [PassoMemoria(m + 1, f"{reais(total)} × {numero(pesos[m])} / {numero(soma)} = {reais(receitas[m])} (arredondado)", receitas[m])
                for m in range(MESES - 1)]
-    memoria.append(PassoMemoria(12, f"{total} − soma dos meses 1 a 11 ({sum(receitas[:-1], ZERO)}) = {ultimo} "
+    memoria.append(PassoMemoria(12, f"{reais(total)} − soma dos meses 1 a 11 ({reais(sum(receitas[:-1], ZERO))}) = {reais(ultimo)} "
                                     "(fecha o total)", ultimo))
     return Projecao(metodo, total, pesos, receitas, memoria, descricao)
 
@@ -79,7 +76,7 @@ def rampa(total: Numero, percentual_inicial: Numero, meses_ate_estabilizar: int)
         else:
             pesos.append(inicio + (UM - inicio) * Decimal(m - 1) / Decimal(n - 1))
     return repartir(total, pesos, "rampa",
-                    f"Começa em {_fmt(p0)}% de um mês normal e cresce em linha reta até 100% no mês {n}.")
+                    f"Começa em {numero(p0)}% de um mês normal e cresce em linha reta até 100% no mês {n}.")
 
 
 def crescimento(total: Numero, taxa_mensal: Numero) -> Projecao:
@@ -89,7 +86,7 @@ def crescimento(total: Numero, taxa_mensal: Numero) -> Projecao:
         raise ParametroInvalido("A taxa mensal deve estar entre -50% e 100%.")
     fator = UM + g / 100
     pesos = [fator ** m for m in range(MESES)]
-    return repartir(total, pesos, "crescimento", f"Cada mês rende {_fmt(g)}% a mais que o anterior (crescimento composto).")
+    return repartir(total, pesos, "crescimento", f"Cada mês rende {numero(g)}% a mais que o anterior (crescimento composto).")
 
 
 def sazonal(total: Numero, fatores: list[Numero], fonte: str) -> Projecao:
@@ -106,5 +103,5 @@ def manual(valores: list[Numero]) -> Projecao:
     if len(receitas) != MESES or any(r < 0 for r in receitas):
         raise ParametroInvalido("Informe 12 valores não negativos.")
     total = sum(receitas, ZERO)
-    memoria = [PassoMemoria(m + 1, f"Informado pelo usuário: {r}", r) for m, r in enumerate(receitas)]
+    memoria = [PassoMemoria(m + 1, f"Informado pelo usuário: {reais(r)}", r) for m, r in enumerate(receitas)]
     return Projecao("manual", total, receitas, receitas, memoria, "Valores mensais informados pelo usuário.")

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Demonstrativo, type GeracaoIA, type Historico, type Profissional, type Sugestao, type UsoIA } from '../api'
-import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS } from '../formato'
+import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS, valorHistorico } from '../formato'
 import CampoCnae from './CampoCnae'
 import Projetor from './Projetor'
 
@@ -339,7 +339,7 @@ function HistoricoDemonstrativo({ id }: { id: number }) {
           <tbody>{linhas.map((h, i) => (
             <tr key={i}><td>{new Date(h.data_hora).toLocaleString('pt-BR')}</td><td>{h.usuario ?? ''}</td>
               <td>{ACOES[h.acao] ?? h.acao} {ENTIDADES[h.entidade] ?? h.entidade} #{h.entidade_id} · {h.campo}</td>
-              <td className="valor">{h.valor_anterior ?? ''}</td><td className="valor">{h.valor_novo ?? ''}</td><td>{h.motivo ?? ''}</td></tr>))}</tbody>
+              <td className="valor">{valorHistorico(h.valor_anterior)}</td><td className="valor">{valorHistorico(h.valor_novo)}</td><td>{h.motivo ?? ''}</td></tr>))}</tbody>
         </table>)}
     </details>
   )

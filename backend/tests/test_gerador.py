@@ -38,7 +38,7 @@ def test_um_representante_tres_itens(tmp_path):
     txt = _texto_pdf(r.arquivos["pdf"].caminho)
     info = subprocess.run(["pdfinfo", str(r.arquivos["pdf"].caminho)], capture_output=True, text=True).stdout
     assert re.search(r"^Pages:\s+1$", info, re.M) and "A4" in info
-    assert "EMPRESA EXEMPLO LTDA" in txt and "1,040,000.00" in txt
+    assert "EMPRESA EXEMPLO LTDA" in txt and "1.040.000,00" in txt and "1,040,000.00" not in txt
     assert "Representante: REPRESENTANTE UM - CPF: 529.982.247-25" in txt
     assert "Obs: Caso a empresa" not in txt                        # linha 33 oculta como na macro
     assert "JUSTIFICATIVA PARA O AJUSTE" not in txt                # 46 a 53 sempre ocultas

@@ -8,6 +8,7 @@ import math
 import re
 from dataclasses import dataclass
 
+from app.calculo.formato import reais
 from app.calculo.motor import MAX_ITENS, conferir
 from app.demonstrativo.dados import DadosDemonstrativo
 from app.validacao.documentos import cpf_valido, formatar_documento, tipo_documento
@@ -111,8 +112,8 @@ def validar(d: DadosDemonstrativo) -> list[Pendencia]:
     elif d.itens and len(d.itens) <= MAX_ITENS:
         c = conferir(d.itens, d.receitas_mensais)
         if not c.confere and not (d.motivo_diferenca or "").strip():
-            erro("receitas_mensais", f"A soma dos 12 meses ({c.total_meses}) difere do total dos produtos "
-                                     f"({c.total_produtos}) em {c.diferenca}. Ajuste ou registre o motivo.")
+            erro("receitas_mensais", f"A soma dos 12 meses ({reais(c.total_meses)}) difere do total dos produtos "
+                                     f"({reais(c.total_produtos)}) em {reais(c.diferenca)}. Ajuste ou registre o motivo.")
 
     if d.tipo == "retificadora" and not (d.textos.get("comentario_receita") or "").strip():
         erro("comentario_receita", "Na retificadora este quadro é a Justificativa para o Ajuste das Receitas.")

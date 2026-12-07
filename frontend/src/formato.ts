@@ -33,3 +33,7 @@ export const SECOES: { chave: string; titulo: string; linhas: number }[] = [
 export const LACUNA = /\[preencher:[^\]]*\]/gi
 export const lacunas = (texto: string) => texto.match(LACUNA) ?? []
 export const NIVEL: Record<string, string> = { subclasse: 'Subclasse', classe: 'Classe', divisao: 'Divisão', geral: 'Todas as atividades' }
+
+// Valores numéricos gravados no histórico ("269604.00") aparecem como 269.604,00; o resto fica como está.
+export const valorHistorico = (v: string | null | undefined) =>
+  v && /^-?\d+\.\d{2}$/.test(v) ? moeda(v) : (v ?? '')

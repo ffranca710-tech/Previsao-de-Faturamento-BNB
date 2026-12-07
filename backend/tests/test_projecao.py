@@ -53,7 +53,7 @@ def test_manual_documenta_sem_redistribuir():
 
 def test_memoria_e_auditavel():
     p = rampa("1000", 50, 3)
-    assert p.memoria[0].formula.startswith("1000.00 × 0.5 / ")
+    assert p.memoria[0].formula.startswith("1.000,00 × 0,5 / ")
     assert "fecha o total" in p.memoria[11].formula
 
 
@@ -65,3 +65,11 @@ def test_memoria_e_auditavel():
 def test_parametros_invalidos(chamada):
     with pytest.raises(ParametroInvalido):
         chamada()
+
+
+def test_formato_brasileiro_nos_textos():
+    from app.calculo.formato import numero, reais
+    assert reais("269604") == "269.604,00" and reais("0.5") == "0,50" and reais("-1234.5") == "-1.234,50"
+    assert numero("1.05") == "1,05" and numero("12") == "12" and numero("1234.5") == "1.234,5"
+    p = uniforme("269604")
+    assert p.memoria[0].formula == "269.604,00 × 1 / 12 = 22.467,00 (arredondado)"

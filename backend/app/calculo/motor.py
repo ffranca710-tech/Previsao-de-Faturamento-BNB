@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Iterable, Sequence
 
+from app.calculo.formato import reais
+
 CENTAVO = Decimal("0.01")
 ZERO = Decimal("0.00")
 MAX_ITENS = 6
@@ -105,8 +107,8 @@ def distribuir_uniforme(total_anual: Numero) -> tuple[list[Decimal], list[PassoM
     meses = [base] * (MESES - 1)
     ultimo = total - base * (MESES - 1)
     meses.append(ultimo)
-    memoria = [PassoMemoria(m + 1, f"{total} / 12 = {base} (arredondado)", base) for m in range(MESES - 1)]
-    memoria.append(PassoMemoria(12, f"{total} - 11 x {base} = {ultimo} (fecha o total)", ultimo))
+    memoria = [PassoMemoria(m + 1, f"{reais(total)} / 12 = {reais(base)} (arredondado)", base) for m in range(MESES - 1)]
+    memoria.append(PassoMemoria(12, f"{reais(total)} - 11 x {reais(base)} = {reais(ultimo)} (fecha o total)", ultimo))
     return meses, memoria
 
 

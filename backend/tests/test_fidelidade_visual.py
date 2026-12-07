@@ -12,6 +12,7 @@ from PIL import Image, ImageChops
 
 from app.calculo.motor import Item
 from app.demonstrativo.dados import DadosDemonstrativo, Representante
+from app.excel import libreoffice
 from app.excel.gerador import gerar
 from app.excel.mapa import carregar_mapa
 from app.excel.recalculo import recalcular
@@ -53,7 +54,7 @@ def test_pdf_gerado_igual_ao_original_impresso_pela_macro(original_xls, tmp_path
     ref_impressa = tmp_path / "referencia.xlsx"
     wb.save(ref_impressa)
     with tempfile.TemporaryDirectory() as perfil:
-        subprocess.run(["soffice", f"-env:UserInstallation=file://{perfil}", "--headless", "--convert-to", "pdf",
+        subprocess.run(["soffice", libreoffice.perfil(perfil), "--headless", "--convert-to", "pdf",
                         "--outdir", str(tmp_path), str(ref_impressa)], check=True, capture_output=True)
 
     gerado = gerar(dados, tmp_path / "gerado", formatos=("pdf",), validar_antes=False)
