@@ -21,7 +21,8 @@ from app.config import config
 from app.demonstrativo.dados import DadosDemonstrativo, Representante
 from app.excel.gerador import gerar
 from app.models import (SECOES, CenarioProjecao, Demonstrativo, DemonstrativoVersao, DocumentoGerado,
-                        InformacaoSecao, ItemProduto, MemoriaCalculo, ReceitaMensal, SazonalidadeCnae, TextoSecao)
+                        InformacaoSecao, ItemProduto, MemoriaCalculo, PremissaCenario, ReceitaMensal, SazonalidadeCnae,
+                        TextoSecao)
 from app.validacao.demonstrativo import LACUNA, Pendencia, validar
 
 
@@ -61,7 +62,8 @@ def salvar_conteudo(d: Demonstrativo, conteudo: dict) -> DemonstrativoVersao:
         for ordem, it in enumerate(conteudo["itens"], 1):
             item = Item(it["nome"], it.get("quantidade_ano"), it.get("valor_unitario"))
             v.itens.append(ItemProduto(ordem=ordem, nome=it["nome"], quantidade_ano=it.get("quantidade_ano"),
-                                       valor_unitario=it.get("valor_unitario"), valor_total=item.valor_total))
+                                       valor_unitario=it.get("valor_unitario"), valor_total=item.valor_total,
+                                       capacidade_mensal=it.get("capacidade_mensal")))
     if "receitas_mensais" in conteudo:
         valores = conteudo["receitas_mensais"]
         por_mes = {r.mes: r for r in v.receitas}
@@ -123,6 +125,7 @@ def dados_para_documento(d: Demonstrativo) -> DadosDemonstrativo:
 
 def pendencias(d: Demonstrativo) -> list[Pendencia]:
     p = validar(dados_para_documento(d))
+    p.extend(pendencias_projecao(versao_atual(d)))
     if not d.profissional_id:
         p.append(Pendencia("erro", "profissional", "Selecione o profissional habilitado."))
     textos = {t.secao: t for t in versao_atual(d).textos}
@@ -189,10 +192,16 @@ def retificar(d: Demonstrativo, usuario_id: int) -> DemonstrativoVersao:
     nova = DemonstrativoVersao(numero=ant.numero + 1, tipo="retificadora", criado_por=usuario_id,
                                data_demonstrativo=ant.data_demonstrativo, atividade=ant.atividade, cnae=ant.cnae)
     nova.itens = [ItemProduto(ordem=i.ordem, nome=i.nome, quantidade_ano=i.quantidade_ano,
-                              valor_unitario=i.valor_unitario, valor_total=i.valor_total) for i in ant.itens]
+                              valor_unitario=i.valor_unitario, valor_total=i.valor_total,
+                              capacidade_mensal=i.capacidade_mensal) for i in ant.itens]
+    nova.premissas = [PremissaCenario(nome=x.nome, variacao_quantidade=x.variacao_quantidade,
+                                      variacao_preco=x.variacao_preco, metodo=x.metodo,
+                                      parametros=dict(x.parametros or {}), justificativa=x.justificativa)
+                      for x in ant.premissas]
     nova.receitas = [ReceitaMensal(mes=r.mes, receita_prevista=r.receita_prevista, mes_referencia=r.mes_referencia)
                      for r in ant.receitas]
     nova.cenarios = [CenarioProjecao(metodo=c.metodo, parametros=dict(c.parametros), mes_inicial=c.mes_inicial,
+                                     cenario=c.cenario,
                                      memoria=[MemoriaCalculo(mes=m.mes, formula=m.formula, entradas=dict(m.entradas),
                                                              resultado=m.resultado) for m in c.memoria])
                      for c in ant.cenarios]
@@ -209,6 +218,9 @@ def retificar(d: Demonstrativo, usuario_id: int) -> DemonstrativoVersao:
 
 def calcular_projecao(sessao: Session, metodo: str, parametros: dict, total) -> proj.Projecao:
     """Monta a projeção pelo método escolhido. Sazonalidade só a partir de perfil cadastrado e aprovado."""
+    metodo = proj.normalizar_metodo(metodo)
+    if metodo == "personalizada":
+        return proj.personalizada(total, parametros.get("percentuais") or [])
     if metodo == "uniforme":
         return proj.uniforme(total)
     if metodo == "rampa":
@@ -225,16 +237,17 @@ def calcular_projecao(sessao: Session, metodo: str, parametros: dict, total) -> 
     raise proj.ParametroInvalido(f"Método desconhecido. Use: {', '.join(proj.METODOS)}.")
 
 
-def _registrar(v: DemonstrativoVersao, p: proj.Projecao, parametros: dict, mes_inicial):
+def _registrar(v: DemonstrativoVersao, p: proj.Projecao, parametros: dict, mes_inicial, cenario: str | None = None):
     v.cenarios.clear()
     v.cenarios.append(CenarioProjecao(
-        metodo=p.metodo, parametros={**parametros, "total_anual": format(p.total, "f"), "descricao": p.descricao},
+        metodo=p.metodo, cenario=cenario, parametros={**parametros, "total_anual": format(p.total, "f"), "descricao": p.descricao},
         mes_inicial=mes_inicial,
         memoria=[MemoriaCalculo(mes=m.mes, formula=m.formula, resultado=m.resultado,
                                 entradas={"peso": format(p.pesos[m.mes - 1], "f")}) for m in p.memoria]))
 
 
-def aplicar_projecao(d: Demonstrativo, p: proj.Projecao, parametros: dict, mes_inicial=None) -> DemonstrativoVersao:
+def aplicar_projecao(d: Demonstrativo, p: proj.Projecao, parametros: dict, mes_inicial=None,
+                     cenario: str | None = None) -> DemonstrativoVersao:
     exigir_editavel(d)
     v = versao_atual(d)
     por_mes = {r.mes: r for r in v.receitas}
@@ -244,7 +257,7 @@ def aplicar_projecao(d: Demonstrativo, p: proj.Projecao, parametros: dict, mes_i
             v.receitas.append(r)
         r.receita_prevista = p.receitas[mes - 1]
         r.mes_referencia = _somar_meses(mes_inicial, mes - 1) if mes_inicial else None
-    _registrar(v, p, parametros, mes_inicial)
+    _registrar(v, p, parametros, mes_inicial, cenario)
     atualizar_totais(v)
     return v
 
@@ -360,3 +373,108 @@ def gerar_texto_ia(sessao: Session, d: Demonstrativo, secao: str, instrucoes: st
                 verificacao=r.verificacao)
     sessao.add(uso)
     return r
+
+
+# ---------------------------------------------------------------- cenários e indicadores (Etapa 3)
+
+def _itens_cenario(v: DemonstrativoVersao) -> list:
+    from app.calculo.cenarios import ItemCenario
+    return [ItemCenario(i.nome, i.quantidade_ano, i.valor_unitario, i.capacidade_mensal) for i in v.itens]
+
+
+def metodo_base(v: DemonstrativoVersao) -> tuple[str, dict]:
+    """Método da projeção gravada no demonstrativo. Valores digitados à mão viram participações
+    personalizadas (a mesma curva, aplicada ao total de cada cenário). Sem projeção: constante."""
+    c = v.cenarios[0] if v.cenarios else None
+    if c is None:
+        return "uniforme", {}
+    if c.metodo == "manual":
+        return "personalizada", {"percentuais": [format(m.resultado, "f") for m in c.memoria]}
+    return c.metodo, {k: x for k, x in c.parametros.items() if k not in ("total_anual", "descricao")}
+
+
+def premissas(v: DemonstrativoVersao) -> dict[str, dict]:
+    from app.calculo import cenarios as cen
+    gravadas = {x.nome: x for x in v.premissas}
+    saida = {}
+    for nome in cen.CENARIOS:
+        x = gravadas.get(nome)
+        if x:
+            saida[nome] = {"variacao_quantidade": x.variacao_quantidade, "variacao_preco": x.variacao_preco,
+                           "metodo": x.metodo, "parametros": dict(x.parametros or {}),
+                           "justificativa": x.justificativa, "padrao": False}
+        else:
+            saida[nome] = {**cen.PREMISSAS_PADRAO[nome], "metodo": None, "parametros": {}, "justificativa": None,
+                           "padrao": True}
+    return saida
+
+
+def salvar_premissa(d: Demonstrativo, nome: str, dados: dict) -> PremissaCenario:
+    from app.calculo import cenarios as cen
+    exigir_editavel(d)
+    if nome not in cen.CENARIOS:
+        raise ValueError(f"Cenário desconhecido: {nome}")
+    if dados.get("metodo"):
+        dados["metodo"] = proj.normalizar_metodo(dados["metodo"])
+        if dados["metodo"] == "manual":
+            raise proj.ParametroInvalido("Num cenário use um método que reparte o total (não 'valores informados').")
+    v = versao_atual(d)
+    x = next((x for x in v.premissas if x.nome == nome), None)
+    if x is None:
+        x = PremissaCenario(nome=nome)
+        v.premissas.append(x)
+    x.variacao_quantidade = dados.get("variacao_quantidade") or Decimal(0)
+    x.variacao_preco = dados.get("variacao_preco") or Decimal(0)
+    x.metodo = dados.get("metodo") or None
+    x.parametros = dados.get("parametros") or {}
+    x.justificativa = dados.get("justificativa") or None
+    return x
+
+
+def calcular_cenarios(sessao: Session, d: Demonstrativo) -> list[dict]:
+    """Os 3 cenários sobre os produtos atuais, cada um com projeção, indicadores e capacidade."""
+    from app.calculo import cenarios as cen
+    v = versao_atual(d)
+    itens = _itens_cenario(v)
+    base_metodo, base_param = metodo_base(v)
+    saida = []
+    for nome, pr in premissas(v).items():
+        metodo = pr["metodo"] or base_metodo
+        param = pr["parametros"] if pr["metodo"] else base_param
+        r = cen.projetar_cenario(nome, itens, pr["variacao_quantidade"], pr["variacao_preco"],
+                                 lambda total, m=metodo, pa=param: calcular_projecao(sessao, m, pa, total))
+        r.update(nome=nome, premissas=pr, metodo=metodo, parametros=param)
+        saida.append(r)
+    return saida
+
+
+def aplicar_cenario(sessao: Session, d: Demonstrativo, nome: str, mes_inicial=None) -> DemonstrativoVersao:
+    """Grava nos 12 meses a projeção do cenário. Só se o total do cenário for o faturamento dos produtos:
+    o demonstrativo nunca fica com meses que não fecham com os produtos por causa de uma premissa."""
+    r = next((x for x in calcular_cenarios(sessao, d) if x["nome"] == nome), None)
+    if r is None:
+        raise ValueError(f"Cenário desconhecido: {nome}")
+    v = versao_atual(d)
+    if r["cenario"].total != (v.total_produtos or 0):
+        from app.calculo.formato import reais
+        raise TransicaoInvalida(
+            f"O cenário {nome} soma {reais(r['cenario'].total)} e os produtos do demonstrativo somam "
+            f"{reais(v.total_produtos or 0)}. Para usar este cenário no documento, ajuste quantidades/preços "
+            "dos produtos (ou zere as variações do cenário).")
+    p = r["projecao"]
+    return aplicar_projecao(d, p, {**r["parametros"], "cenario": nome}, mes_inicial, cenario=nome)
+
+
+def pendencias_projecao(v: DemonstrativoVersao) -> list[Pendencia]:
+    """Capacidade operacional (erro) e coerência da curva mensal (aviso), com os meses gravados."""
+    from app.calculo import cenarios as cen
+    meses = [r.receita_prevista for r in sorted(v.receitas, key=lambda r: r.mes)]
+    if len(meses) != 12 or any(x is None for x in meses) or not v.itens:
+        return []
+    ind = cen.indicadores(meses)
+    caps = cen.capacidade(_itens_cenario(v), meses)
+    saida = []
+    for a in cen.avisos_coerencia(ind, ind.total_anual, caps):   # diferença produtos x meses já é validada antes
+        campo = "capacidade" if "capacidade" in a["mensagem"] else "receitas_mensais"
+        saida.append(Pendencia(a["nivel"], campo, a["mensagem"]))
+    return saida

@@ -88,8 +88,8 @@ function Identificacao({ d, editavel, executar }: Props) {
 
 function Produtos({ d, editavel, executar }: Props) {
   const [linhas, setLinhas] = useState(() => {
-    const base = d.versao.itens.map((i) => ({ nome: i.nome, q: moeda(i.quantidade_ano), v: moeda(i.valor_unitario) }))
-    while (base.length < 6) base.push({ nome: '', q: '', v: '' })
+    const base = d.versao.itens.map((i) => ({ nome: i.nome, q: moeda(i.quantidade_ano), v: moeda(i.valor_unitario), c: moeda(i.capacidade_mensal) }))
+    while (base.length < 6) base.push({ nome: '', q: '', v: '', c: '' })
     return base
   })
   const [erro, setErro] = useState('')
@@ -97,7 +97,7 @@ function Produtos({ d, editavel, executar }: Props) {
     setErro('')
     try {
       const itens = linhas.filter((l) => l.nome.trim() || l.q || l.v)
-        .map((l) => ({ nome: l.nome.trim(), quantidade_ano: paraDecimal(l.q), valor_unitario: paraDecimal(l.v) }))
+        .map((l) => ({ nome: l.nome.trim(), quantidade_ano: paraDecimal(l.q), valor_unitario: paraDecimal(l.v), capacidade_mensal: paraDecimal(l.c) }))
       if (itens.some((i) => !i.nome)) throw new Error('Informe o nome de cada produto ou serviço preenchido.')
       return executar(() => api.salvar(d.id, { itens }), 'Produtos salvos. Totais recalculados pelo servidor.')
     } catch (x) { setErro((x as Error).message) }
@@ -107,7 +107,7 @@ function Produtos({ d, editavel, executar }: Props) {
       <h3>Descrição dos principais produtos/serviços/comercialização</h3>
       <p className="suave">Até 6 itens. Se houver mais, agrupe por tipo e eleja os mais relevantes (regra do BNB).</p>
       <table>
-        <thead><tr><th>Item</th><th>Nome do produto ou serviço prestado</th><th className="num">Quantidade por ano (A)</th><th className="num">Valor unitário R$ (B)</th><th className="num">Valor total R$ (A×B)</th></tr></thead>
+        <thead><tr><th>Item</th><th>Nome do produto ou serviço prestado</th><th className="num">Quantidade por ano (A)</th><th className="num">Valor unitário R$ (B)</th><th className="num">Valor total R$ (A×B)</th><th className="num" title="Opcional. Quantidade máxima que a empresa consegue vender ou produzir por mês. Usada para validar a capacidade operacional da projeção; não sai no documento do BNB.">Capacidade por mês (opcional)</th></tr></thead>
         <tbody>
           {linhas.map((l, i) => (
             <tr key={i}>
@@ -116,10 +116,11 @@ function Produtos({ d, editavel, executar }: Props) {
               <td><input className="num" value={l.q} disabled={!editavel} inputMode="decimal" onChange={(e) => setLinhas(linhas.map((x, j) => j === i ? { ...x, q: e.target.value } : x))} /></td>
               <td><input className="num" value={l.v} disabled={!editavel} inputMode="decimal" onChange={(e) => setLinhas(linhas.map((x, j) => j === i ? { ...x, v: e.target.value } : x))} /></td>
               <td className="num calculado">{moeda(d.versao.itens[i]?.valor_total)}</td>
+              <td><input className="num" aria-label={`Capacidade mensal do item ${i + 1}`} value={l.c} disabled={!editavel} inputMode="decimal" onChange={(e) => setLinhas(linhas.map((x, j) => j === i ? { ...x, c: e.target.value } : x))} /></td>
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><td colSpan={4}>Total dos produtos (calculado pelo servidor)</td><td className="num calculado"><strong>{moeda(d.versao.total_produtos)}</strong></td></tr></tfoot>
+        <tfoot><tr><td colSpan={4}>Total dos produtos (calculado pelo servidor)</td><td className="num calculado"><strong>{moeda(d.versao.total_produtos)}</strong></td><td></td></tr></tfoot>
       </table>
       {erro && <p className="erro">{erro}</p>}
       {editavel && <button onClick={salvar}>Salvar e calcular</button>}

@@ -66,18 +66,45 @@ os modelos de texto e os perfis de sazonalidade oferecidos.
 ### 3.2 Produtos e serviços
 Até 6 linhas, como no modelo do banco: nome, quantidade por ano e valor unitário. **Salvar e
 calcular** mostra o valor total de cada linha e o total geral, calculados pelo servidor.
+A coluna **Capacidade por mês** é opcional e não sai no documento do BNB: é a quantidade máxima
+que a empresa consegue vender ou produzir por mês. Com ela o sistema valida a capacidade
+operacional da projeção (ver 3.3).
 
 ### 3.3 Receitas dos 12 meses (projetor)
-1. Escolha o método e clique em **Simular**. Pode simular vários e comparar até 4 lado a lado:
-   - **Uniforme:** mesmo valor todo mês.
-   - **Rampa:** começa em uma porcentagem de um mês normal e sobe até 100% no mês escolhido (empresa em implantação).
-   - **Crescimento mensal:** cada mês rende uma porcentagem a mais que o anterior.
-   - **Sazonal:** usa um perfil de sazonalidade aprovado do CNAE.
+1. Escolha o método e clique em **Simular**. Pode simular vários e comparar até 4 lado a lado
+   (tabela, gráfico e indicadores):
+   - **Constante:** mesmo valor todo mês.
+   - **Progressiva:** cada mês rende uma porcentagem a mais que o anterior (crescimento composto).
+   - **Implantação gradual:** começa em uma porcentagem de um mês normal e sobe em linha reta até
+     100% no mês escolhido (empresa em implantação).
+   - **Sazonal:** usa um perfil de sazonalidade aprovado do CNAE (com fonte registrada).
+   - **Personalizada:** você informa a participação de cada mês (% do ano). Se não somar 100, os
+     números valem como pesos relativos (ex.: 1; 1; 2 ... = o mês 3 vale o dobro do mês 1).
 2. Clique em **Aplicar** no método escolhido. O total anual parte do total dos produtos; o mês 12
    absorve o arredondamento para a soma fechar ao centavo.
-3. A **memória de cálculo** de cada mês fica gravada e pode ser consultada.
-4. Se ajustar um mês à mão, salve; a memória passa a registrar os valores como informados.
+3. Com a projeção gravada aparecem o **gráfico mensal**, o **gráfico do acumulado** e os
+   **indicadores**: receita anual, média mensal, maior e menor mês, amplitude, 1º e 2º semestre,
+   mês em que se atinge metade da receita, variação do mês 1 ao 12, desvio padrão e coeficiente
+   de variação. Passe o mouse nas barras ou pontos para ver o valor exato.
+4. A **memória de cálculo** de cada mês e de cada indicador fica gravada e pode ser consultada.
+5. Se ajustar um mês à mão, salve; a memória passa a registrar os valores como informados.
    Se a soma dos meses ficar diferente do total dos produtos, informe o motivo.
+
+**Cenários (conservador, realista e otimista).** Logo abaixo do projetor:
+1. Para cada cenário, informe a **variação de quantidade** e a **variação de preço** em % sobre os
+   produtos cadastrados, o **método de distribuição** (ou "mesmo da projeção") e uma
+   **justificativa**. Clique em **Gravar premissas** (fica no histórico). Os valores iniciais
+   (−15%, 0% e +10% na quantidade) são só ponto de partida e aparecem marcados como "(padrão)".
+2. O sistema calcula, para cada cenário: total do ano, receita de cada mês e acumulada, gráficos
+   comparativos, indicadores e uso da capacidade.
+3. **Usar no demonstrativo** só fica disponível para o cenário cujo total fecha com os produtos
+   (normalmente o realista). Para usar outro, ajuste as quantidades/preços dos produtos.
+
+**Validações da projeção.** O sistema confere e mostra como pendência:
+- soma dos 12 meses diferente do faturamento dos produtos (erro, salvo motivo registrado);
+- produto que passa da capacidade mensal em algum mês (erro: impede a aprovação). A quantidade
+  do mês é estimada como quantidade anual × receita do mês ÷ receita do ano;
+- meses sem receita ou mês acima de 3 vezes a média (aviso: explique no comentário).
 
 ### 3.4 Textos
 São 5 quadros: comentários sobre a receita, canais de venda, clientes, experiência e origem dos

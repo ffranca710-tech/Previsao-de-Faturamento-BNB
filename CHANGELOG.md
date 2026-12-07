@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## 1.3.0 · 07/12/2026 · Etapa 3 complementada: projetor financeiro de 12 meses
+- Métodos com os nomes pedidos: constante, progressiva, implantação gradual, sazonal e
+  **personalizada** (nova: participação de cada mês em % ou pesos). Os códigos antigos continuam aceitos.
+- Cenários conservador, realista e otimista por demonstrativo, com premissas configuráveis
+  (variação de quantidade, variação de preço, método próprio e justificativa), gravadas com histórico
+  e copiadas para a retificadora. Só o cenário que fecha com os produtos vai para os meses.
+- Receitas mensais, acumuladas, média mensal e anual, e indicadores (maior/menor mês, amplitude,
+  semestres, mês de 50%, variação 1→12, desvio padrão e coeficiente de variação), com memória de cálculo.
+- Gráficos em SVG: barras mensais, acumulado e comparação de cenários; tabela de dados sempre ao lado.
+- Capacidade mensal opcional por produto: utilização mês a mês; acima de 100% vira erro de aprovação.
+  Coerência da curva: meses sem receita e mês acima de 3× a média viram aviso.
+- Migração 0005. 55 testes novos (exemplos à mão e propriedades em casos aleatórios); e2e cobre cenários.
+
 ## 1.2.0 · 07/12/2026 · Etapa 2 complementada: justificativas por CNAE
 - Questionário de dados reais para cada campo (canais de venda; clientes e mercado; experiência;
   origem e disponibilidade dos recursos; e premissas da receita), gravado por versão do

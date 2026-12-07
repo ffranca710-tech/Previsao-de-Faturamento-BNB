@@ -18,7 +18,7 @@ Documentação:
 | 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores; banco de empresas com CNAEs principal e secundários, categorias e atualização da tabela CNAE pelo IBGE | Concluída (complemento na v1.1.0) |
 | 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
-| 4 | Projetor de 12 meses | Concluída |
+| 4 | Projetor de 12 meses: constante, progressiva, implantação gradual, sazonal e personalizada; cenários com premissas, indicadores, gráficos e capacidade operacional | Concluída (complemento na v1.3.0) |
 | 5 | Biblioteca CNAE; justificativas com dados reais por campo, níveis sintético/técnico/completo e conferência da IA | Concluída (complemento na v1.2.0) |
 | 6 | Textos com IA, com aprovação | Concluída |
 | 7 | Integração e entrega (segurança, usuários, histórico na tela, Docker, backup, manuais) | Concluída (v1.0.0) |

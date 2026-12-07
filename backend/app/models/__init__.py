@@ -154,6 +154,7 @@ class DemonstrativoVersao(Base):
     textos: Mapped[list[TextoSecao]] = relationship(cascade="all, delete-orphan")
     cenarios: Mapped[list[CenarioProjecao]] = relationship(cascade="all, delete-orphan")
     informacoes: Mapped[list[InformacaoSecao]] = relationship(cascade="all, delete-orphan")
+    premissas: Mapped[list[PremissaCenario]] = relationship(cascade="all, delete-orphan", order_by="PremissaCenario.id")
     __table_args__ = (UniqueConstraint("demonstrativo_id", "numero"),
                       CheckConstraint("tipo in ('original','retificadora')", name="ck_versao_tipo"))
 
@@ -167,6 +168,7 @@ class ItemProduto(Base):
     quantidade_ano: Mapped[Decimal | None] = mapped_column(Dinheiro)
     valor_unitario: Mapped[Decimal | None] = mapped_column(Dinheiro)
     valor_total: Mapped[Decimal | None] = mapped_column(Dinheiro)
+    capacidade_mensal: Mapped[Decimal | None] = mapped_column(Dinheiro)   # quantidade máxima por mês (opcional)
     __table_args__ = (CheckConstraint("ordem between 1 and 6", name="ck_item_ordem"),
                       UniqueConstraint("versao_id", "ordem"))
 
@@ -283,10 +285,26 @@ class CenarioProjecao(Base):
     __tablename__ = "cenario_projecao"
     id: Mapped[int] = mapped_column(primary_key=True)
     versao_id: Mapped[int] = mapped_column(ForeignKey("demonstrativo_versao.id", ondelete="CASCADE"))
-    metodo: Mapped[str] = mapped_column(String(20))      # uniforme | rampa | sazonal | manual
+    metodo: Mapped[str] = mapped_column(String(20))      # uniforme | rampa | crescimento | sazonal | personalizada | manual
+    cenario: Mapped[str | None] = mapped_column(String(12))   # conservador | realista | otimista (quando aplicado de um cenário)
     parametros: Mapped[dict] = mapped_column(JSON, default=dict)
     mes_inicial: Mapped[date | None] = mapped_column(Date)
     memoria: Mapped[list[MemoriaCalculo]] = relationship(cascade="all, delete-orphan", order_by="MemoriaCalculo.mes")
+
+
+class PremissaCenario(Base):
+    """Premissas configuráveis de um cenário (conservador, realista, otimista) do demonstrativo."""
+    __tablename__ = "premissa_cenario"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    versao_id: Mapped[int] = mapped_column(ForeignKey("demonstrativo_versao.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(12))
+    variacao_quantidade: Mapped[Decimal] = mapped_column(Numeric(9, 4), default=Decimal(0))
+    variacao_preco: Mapped[Decimal] = mapped_column(Numeric(9, 4), default=Decimal(0))
+    metodo: Mapped[str | None] = mapped_column(String(20))     # vazio = mesmo método da projeção do demonstrativo
+    parametros: Mapped[dict] = mapped_column(JSON, default=dict)
+    justificativa: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("versao_id", "nome"),
+                      CheckConstraint("nome in ('conservador','realista','otimista')", name="ck_premissa_nome"))
 
 
 class MemoriaCalculo(Base):

@@ -131,9 +131,10 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await linhas.nth(1).locator('input').nth(0).fill('Serviço B')
   await linhas.nth(1).locator('input').nth(1).fill('10')
   await linhas.nth(1).locator('input').nth(2).fill('333,33')
+  await page.getByLabel('Capacidade mensal do item 1').fill('4')
   await page.getByRole('button', { name: 'Salvar e calcular' }).click()
   await expect(page.locator('tfoot')).toContainText('213.333,30')
-  await expect(linhas.nth(1).locator('td').last()).toHaveText('3.333,30')
+  await expect(linhas.nth(1).locator('td').nth(4)).toHaveText('3.333,30')
   await foto('3-produtos')
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
@@ -151,7 +152,26 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await expect(page.locator('.ok')).toHaveText('Projeção aplicada: Sazonal (perfil aprovado).')
   await expect(projetor.locator('.aplicada')).toContainText('Fonte: Dados fictícios para teste automatizado')
   await expect(page.locator('.conferencia')).toContainText('Diferença0,00')
+  await expect(projetor.locator('.aplicada .graficos svg')).toHaveCount(2)               // barras + acumulado
+  await expect(projetor.locator('.aplicada table.indicadores')).toContainText('Média mensal')
   await foto('4-receitas')
+
+  // Etapa 3: cenários com premissas configuráveis, indicadores e capacidade operacional
+  const cenarios = page.locator('.cenarios')
+  await expect(cenarios.locator('table.comparacao tbody tr').nth(12)).toContainText('181.333,31')   // conservador −15% qtd: 25,5 × 7.000 + 8,5 × 333,33 (2.833,31)
+  await expect(cenarios.locator('table.comparacao tbody tr').nth(12)).toContainText('234.666,63')   // otimista +10% qtd
+  await cenarios.getByLabel('Variação de quantidade conservador').fill('-20')
+  await cenarios.getByLabel('Método conservador').selectOption('rampa')
+  await cenarios.getByRole('button', { name: 'Gravar premissas' }).first().click()
+  await expect(cenarios.locator('.ok')).toHaveText('Premissas do cenário conservador gravadas no histórico.')
+  await expect(cenarios.locator('table.comparacao tbody tr').nth(12)).toContainText('170.666,64')   // 24 × 7.000 + 8 × 333,33
+  await expect(cenarios.locator('table.capacidade')).toContainText('Serviço A')
+  await expect(cenarios.getByRole('button', { name: 'Usar no demonstrativo' }).nth(0)).toBeDisabled()
+  await expect(cenarios.locator('svg')).toHaveCount(2)
+  await foto('4b-cenarios')
+  await cenarios.getByRole('button', { name: 'Usar no demonstrativo' }).nth(1).click()
+  await expect(page.locator('.ok')).toHaveText('Cenário Realista aplicado aos 12 meses.')
+  await expect(page.locator('.conferencia')).toContainText('Diferença0,00')
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
   const areas = page.locator('textarea')

@@ -11,7 +11,7 @@ export type Empresa = {
 export type HistoricoEmpresa = { entidade: string; acao: string; campo: string | null; valor_anterior: string | null
   valor_novo: string | null; usuario: string | null; motivo: string | null; data_hora: string }
 export type Profissional = { id: number; nome: string; conselho: string; registro: string; uf: string; texto_modelo: string }
-export type Item = { ordem?: number; nome: string; quantidade_ano: string | null; valor_unitario: string | null; valor_total?: string | null }
+export type Item = { ordem?: number; nome: string; quantidade_ano: string | null; valor_unitario: string | null; valor_total?: string | null; capacidade_mensal?: string | null }
 export type Texto = { secao: string; texto: string; origem: string; status: 'sugerido' | 'editado' | 'aprovado'; aprovado_em: string | null; nivel: NivelTexto | null }
 export type NivelTexto = 'sintetico' | 'tecnico' | 'completo'
 export type CampoQuestionario = { chave: string; rotulo: string; tipo: 'texto' | 'multipla' | 'opcao' | 'moeda' | 'inteiro'; opcoes?: string[]; ajuda?: string }
@@ -31,13 +31,39 @@ export type Demonstrativo = {
   pendencias: Pendencia[]
 }
 export type Passo = { mes: number; formula: string; resultado: string }
+export type Indicadores = {
+  acumulado: string[]; participacao: (string | null)[]; total_anual: string; media_mensal: string
+  maior_mes: number; maior_valor: string; menor_mes: number; menor_valor: string; amplitude: string
+  desvio_padrao: string; coeficiente_variacao: string | null; primeiro_semestre: string; segundo_semestre: string
+  pct_primeiro_semestre: string | null; pct_segundo_semestre: string | null; mes_metade: number | null
+  variacao_mes1_mes12: string | null; meses_sem_receita: number[]; memoria: string[]
+}
 export type Projecao = {
-  metodo: 'uniforme' | 'rampa' | 'crescimento' | 'sazonal' | 'manual'; descricao: string; total_anual: string
+  metodo: 'uniforme' | 'rampa' | 'crescimento' | 'sazonal' | 'personalizada' | 'manual'; nome_metodo: string; descricao: string; total_anual: string
   pesos: string[]; receitas_mensais: string[]; memoria: Passo[]; parametros: Record<string, unknown>; mes_inicial: string | null
+  cenario: string | null; indicadores: Indicadores | null
 }
 export type ProjecaoPedido = {
   metodo: string; total_anual?: string | null; percentual_inicial?: string; meses_ate_estabilizar?: number
-  taxa_mensal?: string; sazonalidade_id?: number; mes_inicial?: string | null
+  taxa_mensal?: string; sazonalidade_id?: number; percentuais?: string[]; mes_inicial?: string | null
+}
+export type Premissa = {
+  variacao_quantidade: string; variacao_preco: string; metodo: string | null; parametros: Record<string, unknown>
+  justificativa: string | null; padrao: boolean
+}
+export type Capacidade = {
+  nome: string; capacidade_mensal: string; quantidade_ano: string; quantidades: string[]; utilizacao: string[]
+  meses_acima: number[]; maior_utilizacao: string; memoria: string[]
+}
+export type Cenario = {
+  nome: 'conservador' | 'realista' | 'otimista'; rotulo: string; premissas: Premissa; total_anual: string
+  itens: { nome: string; quantidade_ano: string; valor_unitario: string; valor_total: string }[]
+  memoria_premissas: string[]; projecao: Projecao; capacidade: Capacidade[]
+  avisos: { nivel: string; mensagem: string }[]; confere_com_produtos: boolean
+}
+export type Cenarios = { total_produtos: string; metodo_base: string; nome_metodo_base: string; cenario_aplicado: string | null; cenarios: Cenario[] }
+export type PremissaPedido = Omit<ProjecaoPedido, 'metodo' | 'total_anual' | 'mes_inicial'> & {
+  metodo: string | null; variacao_quantidade: string; variacao_preco: string; justificativa?: string | null; motivo?: string
 }
 export type Sazonalidade = { id: number; codigo_cnae: string; fatores: string[]; fonte: string; aprovado: boolean }
 export type Cnae = {
@@ -136,6 +162,10 @@ export const api = {
   simular: (p: ProjecaoPedido) => json<Projecao>('POST', '/calculo/projetar', p),
   aplicarProjecao: (id: number, p: ProjecaoPedido) => json<Demonstrativo>('POST', `/demonstrativos/${id}/projecao`, p),
   projecao: (id: number) => json<Projecao | null>('GET', `/demonstrativos/${id}/projecao`),
+  cenarios: (id: number) => json<Cenarios>('GET', `/demonstrativos/${id}/cenarios`),
+  salvarPremissa: (id: number, nome: string, p: PremissaPedido) => json<Cenarios>('PUT', `/demonstrativos/${id}/cenarios/${nome}`, p),
+  aplicarCenario: (id: number, nome: string, mes_inicial: string | null) =>
+    json<Demonstrativo>('POST', `/demonstrativos/${id}/cenarios/${nome}/aplicar`, { mes_inicial }),
   sazonalidades: (cnae?: string) => json<Sazonalidade[]>('GET', `/sazonalidades${cnae ? `?cnae=${encodeURIComponent(cnae)}` : ''}`),
   criarSazonalidade: (s: unknown) => json<Sazonalidade>('POST', '/sazonalidades', s),
   aprovarSazonalidade: (sid: number) => json<Sazonalidade>('POST', `/sazonalidades/${sid}/aprovar`),

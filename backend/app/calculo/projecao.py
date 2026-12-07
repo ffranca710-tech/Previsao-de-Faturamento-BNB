@@ -17,7 +17,22 @@ from app.calculo.formato import numero, reais
 from app.calculo.motor import MESES, ZERO, Numero, PassoMemoria, arredondar, dec
 
 UM = Decimal(1)
-METODOS = ("uniforme", "rampa", "crescimento", "sazonal", "manual")
+METODOS = ("uniforme", "rampa", "crescimento", "sazonal", "personalizada", "manual")
+
+# Nomes usados na tela e no pedido da Etapa 3. Os códigos antigos continuam valendo (projeções gravadas).
+NOMES = {
+    "uniforme": "Constante", "crescimento": "Progressiva", "rampa": "Implantação gradual",
+    "sazonal": "Sazonal", "personalizada": "Personalizada", "manual": "Valores informados",
+}
+SINONIMOS = {"constante": "uniforme", "progressiva": "crescimento", "implantacao_gradual": "rampa",
+             "implantacao": "rampa"}
+
+
+def normalizar_metodo(metodo: str) -> str:
+    m = SINONIMOS.get(metodo, metodo)
+    if m not in METODOS:
+        raise ParametroInvalido(f"Método desconhecido: {metodo}.")
+    return m
 
 
 class ParametroInvalido(ValueError):
@@ -95,6 +110,19 @@ def sazonal(total: Numero, fatores: list[Numero], fonte: str) -> Projecao:
     if len(pesos) != MESES or any(p is None for p in pesos):
         raise ParametroInvalido("A sazonalidade precisa de 12 fatores.")
     return repartir(total, pesos, "sazonal", f"Perfil de sazonalidade cadastrado. Fonte: {fonte}.")
+
+
+def personalizada(total: Numero, percentuais: list[Numero]) -> Projecao:
+    """Participação de cada mês definida pelo usuário (ex.: % do ano). Se a soma não der 100,
+    os valores são tratados como pesos relativos e normalizados — a memória mostra a soma usada."""
+    pesos = [dec(x) for x in percentuais or []]
+    if len(pesos) != MESES or any(p is None for p in pesos):
+        raise ParametroInvalido("Informe a participação dos 12 meses.")
+    if any(p < 0 for p in pesos) or sum(pesos) <= 0:
+        raise ParametroInvalido("As participações devem ser não negativas e somar mais que zero.")
+    soma = sum(pesos)
+    nota = "somam 100%" if soma == 100 else f"somam {numero(soma)}; usados como pesos relativos"
+    return repartir(total, pesos, "personalizada", f"Participação mensal definida pelo usuário ({nota}).")
 
 
 def manual(valores: list[Numero]) -> Projecao:

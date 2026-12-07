@@ -15,6 +15,8 @@ from sqlalchemy import and_, func, or_, select
 from app import biblioteca, cnae
 from app.api.deps import SessaoDep, UsuarioDep, exigir_papel
 from app.api.schemas import EmpresaSaida, ProfissionalSaida
+from app.calculo import cenarios as cen
+from app.calculo import projecao as proj
 from app.calculo.motor import ZERO, distribuir_uniforme
 from app.core.auditoria import definir_contexto
 from app.demonstrativo import servico
@@ -36,6 +38,8 @@ class ItemEntrada(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     quantidade_ano: Valor | None = None
     valor_unitario: Valor | None = None
+    capacidade_mensal: Valor | None = Field(default=None, description="Quantidade máxima que a empresa consegue "
+                                                                       "vender/produzir por mês (opcional)")
 
 
 class ConteudoEntrada(BaseModel):
@@ -68,6 +72,7 @@ class ItemSaida(BaseModel):
     quantidade_ano: Decimal | None
     valor_unitario: Decimal | None
     valor_total: Decimal | None
+    capacidade_mensal: Decimal | None = None
 
 
 class TextoSaida(BaseModel):
@@ -370,28 +375,72 @@ def distribuir(dados: DistribuirEntrada, _: UsuarioDep):
 Percentual = Annotated[Decimal, Field(max_digits=9, decimal_places=4)]
 
 
+METODOS_ACEITOS = "^(uniforme|rampa|crescimento|sazonal|manual|personalizada|constante|progressiva|implantacao_gradual)$"
+CAMPOS_METODO = {"rampa": ("percentual_inicial", "meses_ate_estabilizar"), "crescimento": ("taxa_mensal",),
+                 "sazonal": ("sazonalidade_id",), "manual": ("valores",), "personalizada": ("percentuais",)}
+
+
 class ProjecaoEntrada(BaseModel):
-    metodo: str = Field(pattern="^(uniforme|rampa|crescimento|sazonal|manual)$")
+    metodo: str = Field(pattern=METODOS_ACEITOS, description="constante, progressiva, implantacao_gradual, sazonal, "
+                                                             "personalizada (ou os códigos antigos)")
     total_anual: Valor | None = Field(default=None, description="Vazio = total de produtos do demonstrativo")
     percentual_inicial: Percentual | None = None
     meses_ate_estabilizar: int | None = Field(default=None, ge=1, le=12)
     taxa_mensal: Percentual | None = None
     sazonalidade_id: int | None = None
     valores: list[Valor] | None = Field(default=None, min_length=12, max_length=12)
+    percentuais: list[Percentual] | None = Field(default=None, min_length=12, max_length=12,
+                                                 description="Personalizada: participação de cada mês (% ou pesos)")
     mes_inicial: date | None = Field(default=None, description="Mês/ano do 1º mês da projeção (opcional)")
 
+    @property
+    def codigo(self) -> str:
+        return proj.SINONIMOS.get(self.metodo, self.metodo)
+
     def parametros(self) -> dict:
-        campos = {"rampa": ("percentual_inicial", "meses_ate_estabilizar"), "crescimento": ("taxa_mensal",),
-                  "sazonal": ("sazonalidade_id",), "manual": ("valores",)}.get(self.metodo, ())
-        saida = {}
-        for c in campos:
-            v = getattr(self, c)
-            saida[c] = [format(x, "f") for x in v] if isinstance(v, list) else (format(v, "f") if isinstance(v, Decimal) else v)
-        return saida
+        return _parametros(self, self.codigo)
+
+
+def _parametros(obj, metodo: str) -> dict:
+    saida = {}
+    for c in CAMPOS_METODO.get(metodo, ()):
+        v = getattr(obj, c, None)
+        if v is None:
+            continue
+        saida[c] = [format(x, "f") for x in v] if isinstance(v, list) else (format(v, "f") if isinstance(v, Decimal) else v)
+    return saida
+
+
+class IndicadoresSaida(BaseModel):
+    acumulado: list[Decimal]
+    participacao: list[Decimal | None]
+    total_anual: Decimal
+    media_mensal: Decimal
+    maior_mes: int
+    maior_valor: Decimal
+    menor_mes: int
+    menor_valor: Decimal
+    amplitude: Decimal
+    desvio_padrao: Decimal
+    coeficiente_variacao: Decimal | None
+    primeiro_semestre: Decimal
+    segundo_semestre: Decimal
+    pct_primeiro_semestre: Decimal | None
+    pct_segundo_semestre: Decimal | None
+    mes_metade: int | None
+    variacao_mes1_mes12: Decimal | None
+    meses_sem_receita: list[int]
+    memoria: list[str]
+
+
+def _ind(receitas) -> IndicadoresSaida:
+    i = cen.indicadores(receitas)
+    return IndicadoresSaida(**{k: getattr(i, k) for k in IndicadoresSaida.model_fields})
 
 
 class ProjecaoSaida(BaseModel):
     metodo: str
+    nome_metodo: str = ""
     descricao: str
     total_anual: Decimal
     pesos: list[Decimal]
@@ -399,18 +448,25 @@ class ProjecaoSaida(BaseModel):
     memoria: list[PassoSaida]
     parametros: dict = {}
     mes_inicial: date | None = None
+    cenario: str | None = None
+    indicadores: IndicadoresSaida | None = None
 
 
 def _projetar(sessao, dados: ProjecaoEntrada, total):
-    if dados.metodo != "manual" and total is None:
+    if dados.codigo != "manual" and total is None:
         raise HTTPException(422, "Informe o total anual.")
     try:
-        p = servico.calcular_projecao(sessao, dados.metodo, dados.parametros(), total)
+        p = servico.calcular_projecao(sessao, dados.codigo, dados.parametros(), total)
     except (servico.proj.ParametroInvalido, ValueError, TypeError) as e:
         raise HTTPException(422, str(e))
-    return ProjecaoSaida(metodo=p.metodo, descricao=p.descricao, total_anual=p.total, pesos=p.pesos,
-                         receitas_mensais=p.receitas, memoria=[PassoSaida(**m.__dict__) for m in p.memoria],
-                         parametros=dados.parametros(), mes_inicial=dados.mes_inicial), p
+    return _saida_projecao(p, dados.parametros(), dados.mes_inicial), p
+
+
+def _saida_projecao(p, parametros, mes_inicial=None, cenario=None) -> ProjecaoSaida:
+    return ProjecaoSaida(metodo=p.metodo, nome_metodo=proj.NOMES.get(p.metodo, p.metodo), descricao=p.descricao,
+                         total_anual=p.total, pesos=p.pesos, receitas_mensais=p.receitas,
+                         memoria=[PassoSaida(**m.__dict__) for m in p.memoria], parametros=parametros,
+                         mes_inicial=mes_inicial, cenario=cenario, indicadores=_ind(p.receitas))
 
 
 @rotas.post("/calculo/projetar", response_model=ProjecaoSaida)
@@ -440,12 +496,135 @@ def consultar_projecao(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
         return None
     c = v.cenarios[0]
     prm = {k: x for k, x in c.parametros.items() if k not in ("total_anual", "descricao")}
-    return ProjecaoSaida(metodo=c.metodo, descricao=c.parametros.get("descricao", ""),
+    receitas = [m.resultado for m in c.memoria]
+    return ProjecaoSaida(metodo=c.metodo, nome_metodo=proj.NOMES.get(c.metodo, c.metodo),
+                         descricao=c.parametros.get("descricao", ""),
                          total_anual=Decimal(c.parametros.get("total_anual", "0")),
                          pesos=[Decimal(m.entradas.get("peso", "0")) for m in c.memoria],
-                         receitas_mensais=[m.resultado for m in c.memoria],
+                         receitas_mensais=receitas,
                          memoria=[PassoSaida(mes=m.mes, formula=m.formula, resultado=m.resultado) for m in c.memoria],
-                         parametros=prm, mes_inicial=c.mes_inicial)
+                         parametros=prm, mes_inicial=c.mes_inicial, cenario=c.cenario,
+                         indicadores=_ind(receitas) if len(receitas) == 12 else None)
+
+
+# ---------------------------------------------------------------- Cenários (Etapa 3)
+
+class PremissaEntrada(BaseModel):
+    variacao_quantidade: Percentual = Field(default=Decimal(0), gt=-100, le=500)
+    variacao_preco: Percentual = Field(default=Decimal(0), gt=-100, le=500)
+    metodo: str | None = Field(default=None, pattern=METODOS_ACEITOS,
+                               description="Vazio = mesmo método da projeção do demonstrativo")
+    percentual_inicial: Percentual | None = None
+    meses_ate_estabilizar: int | None = Field(default=None, ge=1, le=12)
+    taxa_mensal: Percentual | None = None
+    sazonalidade_id: int | None = None
+    percentuais: list[Percentual] | None = Field(default=None, min_length=12, max_length=12)
+    justificativa: str | None = Field(default=None, max_length=2000)
+    motivo: str | None = None
+
+
+class CapacidadeSaida(BaseModel):
+    nome: str
+    capacidade_mensal: Decimal
+    quantidade_ano: Decimal
+    quantidades: list[Decimal]
+    utilizacao: list[Decimal]
+    meses_acima: list[int]
+    maior_utilizacao: Decimal
+    memoria: list[str]
+
+
+class CenarioSaida(BaseModel):
+    nome: str
+    rotulo: str
+    premissas: dict
+    itens: list[dict]
+    total_anual: Decimal
+    memoria_premissas: list[str]
+    projecao: ProjecaoSaida
+    capacidade: list[CapacidadeSaida]
+    avisos: list[dict]
+    confere_com_produtos: bool
+
+
+class CenariosSaida(BaseModel):
+    total_produtos: Decimal
+    metodo_base: str
+    nome_metodo_base: str
+    cenario_aplicado: str | None
+    cenarios: list[CenarioSaida]
+
+
+def _cenarios(sessao, d) -> CenariosSaida:
+    v = servico.versao_atual(d)
+    try:
+        lista = servico.calcular_cenarios(sessao, d)
+    except (servico.proj.ParametroInvalido, ValueError, TypeError) as e:
+        raise HTTPException(422, str(e))
+    base, _ = servico.metodo_base(v)
+    tp = v.total_produtos or ZERO
+    saida = []
+    for r in lista:
+        rc = r["cenario"]
+        saida.append(CenarioSaida(
+            nome=r["nome"], rotulo=cen.NOMES_CENARIO[r["nome"]], premissas=r["premissas"], itens=rc.itens,
+            total_anual=rc.total, memoria_premissas=rc.memoria,
+            projecao=_saida_projecao(r["projecao"], r["parametros"], cenario=r["nome"]),
+            capacidade=[CapacidadeSaida(**c.__dict__) for c in r["capacidade"]], avisos=r["avisos"],
+            confere_com_produtos=rc.total == tp))
+    aplicado = v.cenarios[0].cenario if v.cenarios else None
+    return CenariosSaida(total_produtos=tp, metodo_base=base, nome_metodo_base=proj.NOMES.get(base, base),
+                         cenario_aplicado=aplicado, cenarios=saida)
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/cenarios", response_model=CenariosSaida)
+def consultar_cenarios(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
+    """Conservador, realista e otimista sobre os produtos atuais: totais, meses, indicadores e capacidade."""
+    return _cenarios(sessao, _obter(sessao, demonstrativo_id))
+
+
+@rotas.put("/demonstrativos/{demonstrativo_id}/cenarios/{nome}", response_model=CenariosSaida)
+def salvar_premissas(demonstrativo_id: int, nome: str, dados: PremissaEntrada, sessao: SessaoDep, u: EditorDep):
+    if nome not in cen.CENARIOS:
+        raise HTTPException(404, "Cenário desconhecido. Use conservador, realista ou otimista.")
+    d = _obter(sessao, demonstrativo_id)
+    metodo = proj.SINONIMOS.get(dados.metodo, dados.metodo) if dados.metodo else None
+    entrada = {"variacao_quantidade": dados.variacao_quantidade, "variacao_preco": dados.variacao_preco,
+               "metodo": metodo, "parametros": _parametros(dados, metodo) if metodo else {},
+               "justificativa": dados.justificativa}
+    definir_contexto(sessao, u.id, dados.motivo or f"Premissas do cenário {nome}")
+    try:
+        _transicao(lambda: servico.salvar_premissa(d, nome, entrada))
+        sessao.flush()
+        saida = _cenarios(sessao, d)        # valida o método antes de gravar
+    except servico.proj.ParametroInvalido as e:
+        sessao.rollback()
+        raise HTTPException(422, str(e))
+    except HTTPException:
+        sessao.rollback()
+        raise
+    sessao.commit()
+    return saida
+
+
+class AplicarCenarioEntrada(BaseModel):
+    mes_inicial: date | None = None
+
+
+@rotas.post("/demonstrativos/{demonstrativo_id}/cenarios/{nome}/aplicar", response_model=DemonstrativoSaida)
+def aplicar_cenario(demonstrativo_id: int, nome: str, dados: AplicarCenarioEntrada, sessao: SessaoDep, u: EditorDep):
+    """Grava nos 12 meses a curva do cenário (só se o total do cenário for o faturamento dos produtos)."""
+    if nome not in cen.CENARIOS:
+        raise HTTPException(404, "Cenário desconhecido.")
+    d = _obter(sessao, demonstrativo_id)
+    definir_contexto(sessao, u.id, f"Projeção aplicada do cenário {nome}")
+    try:
+        _transicao(lambda: servico.aplicar_cenario(sessao, d, nome, dados.mes_inicial))
+    except (servico.proj.ParametroInvalido, ValueError) as e:
+        raise HTTPException(422, str(e))
+    sessao.commit()
+    sessao.refresh(d)
+    return _saida(sessao, d)
 
 
 # ---------------------------------------------------------------- Perfis de sazonalidade por CNAE

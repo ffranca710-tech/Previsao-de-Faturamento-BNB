@@ -443,7 +443,8 @@ class HistoricoItem(BaseModel):
     motivo: str | None
 
 
-FILHAS = ("item_produto", "receita_mensal", "texto_secao", "cenario_projecao", "documento_gerado", "informacao_secao")
+FILHAS = ("item_produto", "receita_mensal", "texto_secao", "cenario_projecao", "documento_gerado", "informacao_secao",
+         "premissa_cenario")
 CAMPOS_TECNICOS = {"id", "versao_id", "demonstrativo_id", "hash_conteudo", "caminho"}
 
 

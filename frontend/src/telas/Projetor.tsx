@@ -2,10 +2,9 @@
 import { useEffect, useState } from 'react'
 import { api, type Demonstrativo, type Projecao, type ProjecaoPedido, type Sazonalidade } from '../api'
 import { moeda, paraDecimal } from '../formato'
+import Cenarios, { lerPercentual, NOMES_METODO as NOMES, TabelaIndicadores } from './Cenarios'
+import { BarrasMensais, Linhas } from './Graficos'
 
-const NOMES: Record<string, string> = {
-  uniforme: 'Uniforme', rampa: 'Rampa (implantação)', crescimento: 'Crescimento mensal', sazonal: 'Sazonal (perfil aprovado)', manual: 'Manual',
-}
 type Simulacao = { pedido: ProjecaoPedido; resultado: Projecao }
 type Props = { d: Demonstrativo; editavel: boolean; executar: (fn: () => Promise<Demonstrativo>, aviso?: string) => Promise<void> }
 
@@ -16,6 +15,7 @@ export default function Projetor({ d, editavel, executar }: Props) {
   const [p0, setP0] = useState('50')
   const [n, setN] = useState(6)
   const [taxa, setTaxa] = useState('2')
+  const [pcts, setPcts] = useState<string[]>(Array(12).fill(''))
   const [perfis, setPerfis] = useState<Sazonalidade[]>([])
   const [perfil, setPerfil] = useState<number>(0)
   const [inicio, setInicio] = useState('')
@@ -35,6 +35,7 @@ export default function Projetor({ d, editavel, executar }: Props) {
     if (metodo === 'rampa') return { ...base, percentual_inicial: paraDecimal(p0) ?? '', meses_ate_estabilizar: n }
     if (metodo === 'crescimento') return { ...base, taxa_mensal: taxa.trim().replace(',', '.') }
     if (metodo === 'sazonal') return { ...base, sazonalidade_id: perfil }
+    if (metodo === 'personalizada') return { ...base, percentuais: pcts.map((x, i) => lerPercentual(x || '0', `Mês ${i + 1}`)) }
     return base
   }
   async function simular() {
@@ -47,14 +48,14 @@ export default function Projetor({ d, editavel, executar }: Props) {
   }
   const maior = Math.max(1, ...sims.flatMap((s) => s.resultado.receitas_mensais.map(Number)))
 
-  return (
+  return (<>
     <div className="cartao projetor">
       <h3>Projetor de 12 meses</h3>
-      <p className="suave">Simule métodos, compare lado a lado e aplique o escolhido. O total anual parte do total dos produtos; o mês 12 absorve o arredondamento para fechar ao centavo.</p>
+      <p className="suave">Métodos: constante, progressiva, implantação gradual, sazonal e personalizada. Simule, compare lado a lado e aplique o escolhido. O total anual parte do total dos produtos; o mês 12 absorve o arredondamento para fechar ao centavo.</p>
       {editavel && <>
         <div className="linha">
           <label>Método<select value={metodo} onChange={(e) => setMetodo(e.target.value)}>
-            {['uniforme', 'rampa', 'crescimento', 'sazonal'].map((m) => <option key={m} value={m}>{NOMES[m]}</option>)}</select></label>
+            {['uniforme', 'crescimento', 'rampa', 'sazonal', 'personalizada'].map((m) => <option key={m} value={m}>{NOMES[m]}</option>)}</select></label>
           <label>Total anual R$<input className="num" value={total} onChange={(e) => setTotal(e.target.value)} /></label>
           <label>1º mês (opcional)<input type="month" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
         </div>
@@ -64,6 +65,11 @@ export default function Projetor({ d, editavel, executar }: Props) {
             <label>Estabiliza no mês<select value={n} onChange={(e) => setN(Number(e.target.value))}>
               {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>
           </>}
+          {metodo === 'personalizada' && <div className="pcts">
+            <span className="suave">Participação de cada mês (% do ano; se não somar 100, vale como peso relativo). Soma: {
+              pcts.reduce((a, x) => a + (Number(x.replace(',', '.')) || 0), 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</span>
+            {pcts.map((x, i) => <label key={i}>Mês {i + 1}<input className="num" aria-label={`Participação mês ${i + 1}`} value={x}
+              onChange={(e) => setPcts(pcts.map((y, j) => j === i ? e.target.value : y))} /></label>)}</div>}
           {metodo === 'crescimento' && <label>Crescimento ao mês (%)<input className="num" value={taxa} onChange={(e) => setTaxa(e.target.value)} /></label>}
           {metodo === 'sazonal' && (perfis.length
             ? <label className="cresce">Perfil aprovado (CNAE {cnae || 'qualquer'})<select value={perfil} onChange={(e) => setPerfil(Number(e.target.value))}>
@@ -91,10 +97,22 @@ export default function Projetor({ d, editavel, executar }: Props) {
         {sims.map((s, i) => <details key={i}><summary>Memória de cálculo · {NOMES[s.resultado.metodo]}: {s.resultado.descricao}</summary>
           <ul>{s.resultado.memoria.map((m) => <li key={m.mes}>Mês {m.mes}: {m.formula}</li>)}</ul></details>)}
       </>}
+      {sims.length > 0 && sims[0].resultado.indicadores && <>
+        <Linhas titulo="Simulações: receita mensal (R$)" series={sims.map((s, i) => ({ nome: NOMES[s.resultado.metodo], cor: ['#257de0', '#f47230', '#00b894', '#f2a600'][i], valores: s.resultado.receitas_mensais }))} />
+        <TabelaIndicadores colunas={sims.map((s) => ({ nome: NOMES[s.resultado.metodo], ind: s.resultado.indicadores! }))} />
+      </>}
       {aplicada && <div className="info aplicada">
-        <strong>Projeção gravada neste demonstrativo: {NOMES[aplicada.metodo]}</strong> · {aplicada.descricao}
-        <details><summary>Memória de cálculo gravada</summary><ul>{aplicada.memoria.map((m) => <li key={m.mes}>Mês {m.mes}: {m.formula}</li>)}</ul></details>
+        <strong>Projeção gravada neste demonstrativo: {NOMES[aplicada.metodo]}{aplicada.cenario ? ` (cenário ${aplicada.cenario})` : ''}</strong> · {aplicada.descricao}
+        {aplicada.indicadores && <div className="graficos">
+          <BarrasMensais titulo="Receita prevista por mês (R$)" valores={aplicada.receitas_mensais} />
+          <Linhas titulo="Receita acumulada (R$)" series={[{ nome: 'Acumulado', cor: '#257de0', valores: aplicada.indicadores.acumulado }]} />
+        </div>}
+        {aplicada.indicadores && <TabelaIndicadores colunas={[{ nome: 'Projeção gravada', ind: aplicada.indicadores }]} />}
+        <details><summary>Memória de cálculo gravada</summary><ul>{aplicada.memoria.map((m) => <li key={m.mes}>Mês {m.mes}: {m.formula}</li>)}
+          {aplicada.indicadores?.memoria.map((m, i) => <li key={'i' + i}>{m}</li>)}</ul></details>
       </div>}
     </div>
+    <Cenarios d={d} editavel={editavel} perfis={perfis} executar={executar} />
+    </>
   )
 }
