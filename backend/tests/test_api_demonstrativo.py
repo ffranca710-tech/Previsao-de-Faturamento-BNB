@@ -41,8 +41,8 @@ def test_ciclo_completo(preparado):
 
     dist = c.post("/calculo/distribuir-uniforme", headers=h, json={"total_anual": d["versao"]["total_produtos"]}).json()
     assert dist["receitas_mensais"][:2] == ["17777.78"] * 2 and dist["receitas_mensais"][-1] == "17777.72" and len(dist["memoria"]) == 12
-    d = c.put(f"/demonstrativos/{did}/conteudo", headers=h, json={"receitas_mensais": dist["receitas_mensais"]}).json()
-    assert d["versao"]["diferenca"] == "0.00"
+    d = c.post(f"/demonstrativos/{did}/projecao", headers=h, json={"metodo": "uniforme"}).json()
+    assert d["versao"]["receitas_mensais"] == dist["receitas_mensais"] and d["versao"]["diferenca"] == "0.00"
 
     # textos ainda não aprovados bloqueiam a aprovação
     r = c.post(f"/demonstrativos/{did}/aprovar", headers=h)
@@ -58,6 +58,7 @@ def test_ciclo_completo(preparado):
     d = c.post(f"/demonstrativos/{did}/aprovar", headers=h).json()
     assert d["status"] == "aprovado" and len(d["versao"]["hash_conteudo"]) == 64
     assert c.put(f"/demonstrativos/{did}/conteudo", headers=h, json={"atividade": "x"}).status_code == 409
+    assert c.post(f"/demonstrativos/{did}/projecao", headers=h, json={"metodo": "uniforme"}).status_code == 409
 
     d = c.post(f"/demonstrativos/{did}/emitir", headers=h, json={"formatos": ["xlsx", "pdf", "xls"]}).json()
     assert d["status"] == "emitido"
@@ -74,6 +75,8 @@ def test_ciclo_completo(preparado):
     assert d["versao"]["documentos"] == []
     assert [v["tipo"] for v in d["versoes"]] == ["original", "retificadora"]
     assert any(p["campo"] == "comentario_receita" for p in d["pendencias"])
+    proj = c.get(f"/demonstrativos/{did}/projecao", headers=h).json()
+    assert proj["metodo"] == "uniforme" and proj["receitas_mensais"] == dist["receitas_mensais"]
 
     lista = c.get("/demonstrativos", headers=h).json()
     assert lista[0]["id"] == did and lista[0]["tipo"] == "retificadora"

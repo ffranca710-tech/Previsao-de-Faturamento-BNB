@@ -15,6 +15,7 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByLabel('Razão social').fill('Empresa Exemplo Ltda')
   await page.getByLabel('CNPJ ou CPF').fill('11.444.777/0001-62')
   await page.getByLabel('Município').fill('Fortaleza')
+  await page.getByLabel('CNAE principal (0000-0/00)').fill('8690-9/01')
   await page.getByPlaceholder('Nome').fill('Representante de Teste')
   await page.getByPlaceholder('CPF').fill('529.982.247-25')
   await page.getByRole('button', { name: 'Cadastrar empresa' }).click()
@@ -26,6 +27,16 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByLabel('Registro').fill('000000/O-0')
   await page.getByRole('button', { name: 'Cadastrar profissional' }).click()
   await expect(page.locator('.ok')).toHaveText('Profissional cadastrado.')
+
+  // Perfil de sazonalidade fictício: só pode ser usado depois de aprovado
+  await page.getByLabel('CNAE (0000-0/00)', { exact: true }).fill('8690-9/01')
+  const fatores = ['0,80', '0,80', '0,90', '1,00', '1,00', '1,00', '1,10', '1,10', '1,00', '1,00', '1,10', '1,20']
+  for (let i = 0; i < 12; i++) await page.locator('.fatores input').nth(i).fill(fatores[i])
+  await page.getByLabel('Fonte dos fatores').fill('Dados fictícios para teste automatizado')
+  await page.getByRole('button', { name: 'Cadastrar perfil' }).click()
+  await expect(page.locator('form.cartao').last().locator('.ok')).toHaveText('Perfil cadastrado. Ele só pode ser usado depois de aprovado.')
+  await page.getByRole('button', { name: 'Aprovar', exact: true }).click()
+  await expect(page.locator('form.cartao').last().locator('.ok')).toHaveText('Perfil aprovado.')
   await foto('1-cadastros')
 
   await page.getByRole('navigation').getByRole('link', { name: 'Demonstrativos', exact: true }).click()
@@ -55,8 +66,19 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await foto('3-produtos')
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
-  await page.getByRole('button', { name: /Distribuir 213\.333,30/ }).click()
-  await page.getByRole('button', { name: 'Salvar receitas' }).click()
+  const projetor = page.locator('.projetor')
+  await projetor.getByLabel('Método').selectOption('rampa')
+  await projetor.getByRole('button', { name: 'Simular' }).click()
+  await projetor.getByLabel('Método').selectOption('crescimento')
+  await projetor.getByRole('button', { name: 'Simular' }).click()
+  await projetor.getByLabel('Método').selectOption('sazonal')
+  await expect(projetor.getByText('Dados fictícios para teste')).toBeAttached()
+  await projetor.getByRole('button', { name: 'Simular' }).click()
+  await expect(projetor.locator('table.comparacao thead th')).toHaveCount(4)       // mês + 3 métodos lado a lado
+  await expect(projetor.locator('table.comparacao tbody tr').nth(12)).toContainText('213.333,30')
+  await projetor.getByRole('button', { name: 'Aplicar' }).nth(2).click()
+  await expect(page.locator('.ok')).toHaveText('Projeção aplicada: Sazonal (perfil aprovado).')
+  await expect(projetor.locator('.aplicada')).toContainText('Fonte: Dados fictícios para teste automatizado')
   await expect(page.locator('.conferencia')).toContainText('Diferença0,00')
   await foto('4-receitas')
 

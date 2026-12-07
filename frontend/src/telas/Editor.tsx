@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Demonstrativo, type Profissional } from '../api'
 import { moeda, paraDecimal, SECOES, STATUS } from '../formato'
+import Projetor from './Projetor'
 
 const ETAPAS = ['Identificação', 'Produtos e serviços', 'Receitas 12 meses', 'Textos', 'Revisão e emissão']
 
@@ -127,12 +128,8 @@ function Produtos({ d, editavel, executar }: Props) {
 function Receitas({ d, editavel, executar }: Props) {
   const [meses, setMeses] = useState(d.versao.receitas_mensais.map((v) => moeda(v)))
   const [motivo, setMotivo] = useState(d.versao.motivo_diferenca ?? '')
-  const [memoria, setMemoria] = useState<{ mes: number; formula: string }[]>([])
   const [erro, setErro] = useState('')
-  async function distribuir() {
-    const r = await api.distribuir(d.versao.total_produtos)
-    setMeses(r.receitas_mensais.map(moeda)); setMemoria(r.memoria)
-  }
+  useEffect(() => { setMeses(d.versao.receitas_mensais.map((v) => moeda(v))) }, [d.versao.receitas_mensais])
   function salvar() {
     setErro('')
     try {
@@ -144,10 +141,11 @@ function Receitas({ d, editavel, executar }: Props) {
   const campo = (i: number) => (
     <tr key={i}><td>{i + 1}</td><td><input className="num" value={meses[i]} disabled={!editavel} inputMode="decimal"
       onChange={(e) => setMeses(meses.map((x, j) => j === i ? e.target.value : x))} /></td></tr>)
-  return (
+  return (<>
+    <Projetor d={d} editavel={editavel} executar={executar} />
     <div className="cartao">
       <h3>Receitas totais estimadas para os próximos 12 meses</h3>
-      {editavel && <button className="secundario" onClick={distribuir}>Distribuir {moeda(d.versao.total_produtos)} igualmente nos 12 meses</button>}
+      <p className="suave">Valores que vão para o demonstrativo. Pode ajustar à mão; nesse caso a memória registra os valores como informados pelo usuário.</p>
       <div className="duas">
         <table><thead><tr><th>Mês</th><th className="num">Receita prevista R$</th></tr></thead><tbody>{[0, 1, 2, 3, 4, 5].map(campo)}</tbody></table>
         <table><thead><tr><th>Mês</th><th className="num">Receita prevista R$</th></tr></thead><tbody>{[6, 7, 8, 9, 10, 11].map(campo)}</tbody></table>
@@ -158,11 +156,10 @@ function Receitas({ d, editavel, executar }: Props) {
         <tr className={dif ? 'alerta' : ''}><td>Diferença</td><td className="num">{moeda(d.versao.diferenca)}</td></tr>
       </tbody></table>
       {(dif || motivo) && <label>Motivo da diferença (obrigatório para aprovar se houver diferença)<textarea value={motivo} disabled={!editavel} onChange={(e) => setMotivo(e.target.value)} /></label>}
-      {memoria.length > 0 && <details><summary>Memória de cálculo da distribuição</summary><ul>{memoria.map((m) => <li key={m.mes}>Mês {m.mes}: {m.formula}</li>)}</ul></details>}
       {erro && <p className="erro">{erro}</p>}
       {editavel && <button onClick={salvar}>Salvar receitas</button>}
     </div>
-  )
+  </>)
 }
 
 function Textos({ d, editavel, executar }: Props) {

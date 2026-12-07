@@ -18,12 +18,14 @@ from app.calculo.motor import ZERO, distribuir_uniforme
 from app.core.auditoria import definir_contexto
 from app.demonstrativo import servico
 from app.excel.gerador import gerar
-from app.models import SECOES, Demonstrativo, DocumentoGerado, Empresa, Profissional, Usuario
+from app.models import SECOES, Demonstrativo, DocumentoGerado, Empresa, Profissional, SazonalidadeCnae, Usuario
 from app.validacao.demonstrativo import DemonstrativoInvalido
 
 rotas = APIRouter(tags=["demonstrativos"])
 EditorDep = Annotated[Usuario, Depends(exigir_papel("admin", "contador"))]
 AprovadorDep = Annotated[Usuario, Depends(exigir_papel("admin", "contador", "revisor"))]
+# Fatores de sazonalidade alteram valores financeiros: quem aprova é admin ou revisor, não quem digita.
+RevisorDep = Annotated[Usuario, Depends(exigir_papel("admin", "revisor"))]
 
 Valor = Annotated[Decimal, Field(ge=0, max_digits=15, decimal_places=2)]
 
@@ -314,3 +316,160 @@ class DistribuicaoSaida(BaseModel):
 def distribuir(dados: DistribuirEntrada, _: UsuarioDep):
     meses, memoria = distribuir_uniforme(dados.total_anual)
     return DistribuicaoSaida(receitas_mensais=meses, memoria=[PassoSaida(**m.__dict__) for m in memoria])
+
+
+# ---------------------------------------------------------------- Projetor de 12 meses (Etapa 4)
+
+Percentual = Annotated[Decimal, Field(max_digits=9, decimal_places=4)]
+
+
+class ProjecaoEntrada(BaseModel):
+    metodo: str = Field(pattern="^(uniforme|rampa|crescimento|sazonal|manual)$")
+    total_anual: Valor | None = Field(default=None, description="Vazio = total de produtos do demonstrativo")
+    percentual_inicial: Percentual | None = None
+    meses_ate_estabilizar: int | None = Field(default=None, ge=1, le=12)
+    taxa_mensal: Percentual | None = None
+    sazonalidade_id: int | None = None
+    valores: list[Valor] | None = Field(default=None, min_length=12, max_length=12)
+    mes_inicial: date | None = Field(default=None, description="Mês/ano do 1º mês da projeção (opcional)")
+
+    def parametros(self) -> dict:
+        campos = {"rampa": ("percentual_inicial", "meses_ate_estabilizar"), "crescimento": ("taxa_mensal",),
+                  "sazonal": ("sazonalidade_id",), "manual": ("valores",)}.get(self.metodo, ())
+        saida = {}
+        for c in campos:
+            v = getattr(self, c)
+            saida[c] = [format(x, "f") for x in v] if isinstance(v, list) else (format(v, "f") if isinstance(v, Decimal) else v)
+        return saida
+
+
+class ProjecaoSaida(BaseModel):
+    metodo: str
+    descricao: str
+    total_anual: Decimal
+    pesos: list[Decimal]
+    receitas_mensais: list[Decimal]
+    memoria: list[PassoSaida]
+    parametros: dict = {}
+    mes_inicial: date | None = None
+
+
+def _projetar(sessao, dados: ProjecaoEntrada, total):
+    if dados.metodo != "manual" and total is None:
+        raise HTTPException(422, "Informe o total anual.")
+    try:
+        p = servico.calcular_projecao(sessao, dados.metodo, dados.parametros(), total)
+    except (servico.proj.ParametroInvalido, ValueError, TypeError) as e:
+        raise HTTPException(422, str(e))
+    return ProjecaoSaida(metodo=p.metodo, descricao=p.descricao, total_anual=p.total, pesos=p.pesos,
+                         receitas_mensais=p.receitas, memoria=[PassoSaida(**m.__dict__) for m in p.memoria],
+                         parametros=dados.parametros(), mes_inicial=dados.mes_inicial), p
+
+
+@rotas.post("/calculo/projetar", response_model=ProjecaoSaida)
+def simular(dados: ProjecaoEntrada, sessao: SessaoDep, _: UsuarioDep):
+    """Simula um método sem gravar nada."""
+    return _projetar(sessao, dados, dados.total_anual)[0]
+
+
+@rotas.post("/demonstrativos/{demonstrativo_id}/projecao", response_model=DemonstrativoSaida)
+def aplicar_projecao(demonstrativo_id: int, dados: ProjecaoEntrada, sessao: SessaoDep, u: EditorDep):
+    """Aplica a projeção nos 12 meses do rascunho e grava cenário + memória de cálculo."""
+    d = _obter(sessao, demonstrativo_id)
+    v = servico.versao_atual(d)
+    total = dados.total_anual if dados.total_anual is not None else v.total_produtos
+    _, p = _projetar(sessao, dados, total)
+    definir_contexto(sessao, u.id, f"Projeção aplicada: {p.metodo}")
+    _transicao(lambda: servico.aplicar_projecao(d, p, dados.parametros(), dados.mes_inicial))
+    sessao.commit()
+    sessao.refresh(d)
+    return _saida(sessao, d)
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/projecao", response_model=ProjecaoSaida | None)
+def consultar_projecao(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
+    v = servico.versao_atual(_obter(sessao, demonstrativo_id))
+    if not v.cenarios:
+        return None
+    c = v.cenarios[0]
+    prm = {k: x for k, x in c.parametros.items() if k not in ("total_anual", "descricao")}
+    return ProjecaoSaida(metodo=c.metodo, descricao=c.parametros.get("descricao", ""),
+                         total_anual=Decimal(c.parametros.get("total_anual", "0")),
+                         pesos=[Decimal(m.entradas.get("peso", "0")) for m in c.memoria],
+                         receitas_mensais=[m.resultado for m in c.memoria],
+                         memoria=[PassoSaida(mes=m.mes, formula=m.formula, resultado=m.resultado) for m in c.memoria],
+                         parametros=prm, mes_inicial=c.mes_inicial)
+
+
+# ---------------------------------------------------------------- Perfis de sazonalidade por CNAE
+
+Fator = Annotated[Decimal, Field(gt=0, le=100, max_digits=9, decimal_places=4)]
+
+
+class SazonalidadeEntrada(BaseModel):
+    codigo_cnae: str = Field(pattern=r"^\d{4}-\d/\d{2}$")
+    fatores: list[Fator] = Field(min_length=12, max_length=12)
+    fonte: str = Field(min_length=10, max_length=1000,
+                       description="Origem dos fatores (ex.: histórico de faturamento 2023-2025 da empresa, estudo setorial)")
+
+
+class SazonalidadeSaida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    codigo_cnae: str
+    fatores: list[Decimal]
+    fonte: str
+    aprovado_por: int | None
+    aprovado: bool = False
+
+
+def _perfil(sessao, sid: int) -> SazonalidadeCnae:
+    s = sessao.get(SazonalidadeCnae, sid)
+    if not s:
+        raise HTTPException(404, "Perfil de sazonalidade não encontrado.")
+    return s
+
+
+def _saz_saida(s) -> SazonalidadeSaida:
+    r = SazonalidadeSaida.model_validate(s)
+    r.aprovado = s.aprovado_por is not None
+    return r
+
+
+@rotas.get("/sazonalidades", response_model=list[SazonalidadeSaida])
+def listar_sazonalidades(sessao: SessaoDep, _: UsuarioDep, cnae: str | None = None):
+    q = select(SazonalidadeCnae).order_by(SazonalidadeCnae.codigo_cnae, SazonalidadeCnae.id)
+    if cnae:
+        q = q.where(SazonalidadeCnae.codigo_cnae == cnae)
+    return [_saz_saida(s) for s in sessao.scalars(q)]
+
+
+@rotas.post("/sazonalidades", response_model=SazonalidadeSaida, status_code=201)
+def criar_sazonalidade(dados: SazonalidadeEntrada, sessao: SessaoDep, u: EditorDep):
+    """Cadastra um perfil. Ele só pode ser usado depois de aprovado por um admin ou revisor."""
+    definir_contexto(sessao, u.id, "Cadastro de perfil de sazonalidade")
+    s = SazonalidadeCnae(codigo_cnae=dados.codigo_cnae, fatores=[format(f, "f") for f in dados.fatores],
+                         fonte=dados.fonte.strip())
+    sessao.add(s)
+    sessao.commit()
+    return _saz_saida(s)
+
+
+@rotas.put("/sazonalidades/{sid}", response_model=SazonalidadeSaida)
+def alterar_sazonalidade(sid: int, dados: SazonalidadeEntrada, sessao: SessaoDep, u: EditorDep):
+    """Alterar fatores ou fonte desfaz a aprovação: o perfil precisa ser aprovado de novo."""
+    s = _perfil(sessao, sid)
+    definir_contexto(sessao, u.id, "Alteração de perfil de sazonalidade")
+    s.codigo_cnae, s.fatores, s.fonte = dados.codigo_cnae, [format(f, "f") for f in dados.fatores], dados.fonte.strip()
+    s.aprovado_por = None
+    sessao.commit()
+    return _saz_saida(s)
+
+
+@rotas.post("/sazonalidades/{sid}/aprovar", response_model=SazonalidadeSaida)
+def aprovar_sazonalidade(sid: int, sessao: SessaoDep, u: RevisorDep):
+    s = _perfil(sessao, sid)
+    definir_contexto(sessao, u.id, "Aprovação de perfil de sazonalidade")
+    s.aprovado_por = u.id
+    sessao.commit()
+    return _saz_saida(s)

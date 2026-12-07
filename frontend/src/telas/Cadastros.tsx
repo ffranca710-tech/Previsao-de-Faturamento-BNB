@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type Empresa, type Profissional } from '../api'
+import { api, type Empresa, type Profissional, type Sazonalidade } from '../api'
+import { paraDecimal } from '../formato'
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
 
@@ -30,7 +31,7 @@ export default function Cadastros() {
 
   return (
     <section>
-      <h2>Empresas e profissionais</h2>
+      <h2>Cadastros</h2>
       {msg && <p className="ok">{msg}</p>}
       {erro && <p className="erro">{erro}</p>}
       <div className="duas">
@@ -67,11 +68,62 @@ export default function Cadastros() {
           <ul>{profs.map((x) => <li key={x.id}>{x.texto_modelo}</li>)}</ul>
         </form>
       </div>
+      <Sazonalidades />
       <h3>Empresas cadastradas</h3>
       <table>
         <thead><tr><th>Razão social</th><th>Documento</th><th>Município-UF</th><th>Representantes</th></tr></thead>
         <tbody>{empresas.map((x) => <tr key={x.id}><td>{x.razao_social}</td><td>{x.documento}</td><td>{x.municipio_uf}</td><td>{x.representantes.map((r) => r.nome).join(', ')}</td></tr>)}</tbody>
       </table>
     </section>
+  )
+}
+
+const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+
+// Perfis de sazonalidade por CNAE: só entram na projeção com fonte registrada e aprovação de admin ou revisor.
+function Sazonalidades() {
+  const [lista, setLista] = useState<Sazonalidade[]>([])
+  const [papel, setPapel] = useState('')
+  const [cnae, setCnae] = useState('')
+  const [fatores, setFatores] = useState<string[]>(Array(12).fill('1,00'))
+  const [fonte, setFonte] = useState('')
+  const [msg, setMsg] = useState('')
+  const [erro, setErro] = useState('')
+  const recarregar = () => api.sazonalidades().then(setLista)
+  useEffect(() => { recarregar().catch((x) => setErro(x.message)); api.eu().then((u) => setPapel(u.papel)) }, [])
+  const podeAprovar = papel === 'admin' || papel === 'revisor'
+
+  async function salvar(ev: React.FormEvent) {
+    ev.preventDefault(); setErro(''); setMsg('')
+    try {
+      await api.criarSazonalidade({ codigo_cnae: cnae, fatores: fatores.map((f) => paraDecimal(f)), fonte })
+      setMsg('Perfil cadastrado. Ele só pode ser usado depois de aprovado.'); setFonte(''); recarregar()
+    } catch (x) { setErro((x as Error).message) }
+  }
+  async function aprovar(id: number) {
+    setErro(''); setMsg('')
+    try { await api.aprovarSazonalidade(id); setMsg('Perfil aprovado.'); recarregar() } catch (x) { setErro((x as Error).message) }
+  }
+
+  return (
+    <form className="cartao" onSubmit={salvar}>
+      <h3>Perfis de sazonalidade por CNAE</h3>
+      <p className="suave">Fator 1,00 = mês médio. Ex.: 1,20 em dezembro = 20% acima da média. Informe a origem dos números (histórico de faturamento da empresa, estudo setorial etc.). O sistema não sugere fatores.</p>
+      {msg && <p className="ok">{msg}</p>}
+      {erro && <p className="erro">{erro}</p>}
+      <label>CNAE (0000-0/00)<input value={cnae} onChange={(x) => setCnae(x.target.value)} required /></label>
+      <div className="fatores">{fatores.map((f, i) => (
+        <label key={i}>{MES[i]}<input className="num" value={f} onChange={(x) => setFatores(fatores.map((y, j) => j === i ? x.target.value : y))} /></label>))}</div>
+      <label>Fonte dos fatores<textarea rows={2} value={fonte} onChange={(x) => setFonte(x.target.value)} required minLength={10} /></label>
+      <button type="submit">Cadastrar perfil</button>
+      <table>
+        <thead><tr><th>#</th><th>CNAE</th><th>Fatores</th><th>Fonte</th><th>Situação</th></tr></thead>
+        <tbody>{lista.map((s) => <tr key={s.id}>
+          <td>{s.id}</td><td>{s.codigo_cnae}</td><td className="suave">{s.fatores.map((f) => f.replace('.', ',')).join(' · ')}</td><td>{s.fonte}</td>
+          <td>{s.aprovado ? <span className="selo aprovado">Aprovado</span>
+            : podeAprovar ? <button type="button" className="secundario" onClick={() => aprovar(s.id)}>Aprovar</button>
+            : <span className="selo editado">Aguardando aprovação</span>}</td></tr>)}</tbody>
+      </table>
+    </form>
   )
 }

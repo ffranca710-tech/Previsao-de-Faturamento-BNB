@@ -14,8 +14,8 @@ Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento
 | 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores | Concluída |
 | 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
-| 4 | Projetor de 12 meses | Próxima |
-| 5 | Biblioteca CNAE | |
+| 4 | Projetor de 12 meses | Concluída |
+| 5 | Biblioteca CNAE | Próxima |
 | 6 | Textos com IA, com aprovação | |
 | 7 | Integração e entrega | |
 
@@ -60,16 +60,44 @@ Teste de ponta a ponta no navegador (cadastro, preenchimento, aprovação e emis
 cd frontend && npm run build && npx playwright install chromium && npm run test:e2e
 ```
 
-## Como usar (Etapa 3)
+## Como usar
 
 1. **Empresas e profissionais:** cadastre a empresa (CNPJ/CPF validados, até 5 representantes) e o profissional habilitado.
+   Ali também ficam os **perfis de sazonalidade por CNAE** (veja abaixo).
 2. **Novo demonstrativo:** escolha a empresa e o profissional.
-3. Preencha as etapas: identificação, produtos (até 6), receitas dos 12 meses (com botão para
-   distribuir o total igualmente), textos (cada um precisa ser aprovado).
+3. Preencha as etapas: identificação, produtos (até 6), receitas dos 12 meses (com o projetor),
+   textos (cada um precisa ser aprovado).
 4. **Revisão:** veja as pendências e a prévia do PDF, aprove e emita (.xlsx, PDF, .xls).
 5. Depois de emitido, nada é alterado: para corrigir, crie uma **retificadora** (nova versão; a original fica guardada).
 
 Todo total exibido nas telas é calculado pelo servidor.
+
+## Projetor de 12 meses (Etapa 4)
+
+Na etapa de receitas, simule um ou mais métodos, compare até 4 lado a lado e aplique o escolhido.
+Todos repartem o **total anual** (por padrão, o total dos produtos) por pesos mensais:
+
+    receita_m  = arredondar(total × peso_m / Σ pesos)   meses 1 a 11, meio centavo para cima
+    receita_12 = total − Σ meses 1 a 11                 fecha o total ao centavo
+
+| Método | Peso do mês m | Uso típico |
+| --- | --- | --- |
+| Uniforme | 1 | Receita estável |
+| Rampa | sobe em linha reta de p% (mês 1) a 100% (mês n) e fica em 100% | Empresa em implantação |
+| Crescimento | (1 + taxa)^(m−1) | Expansão gradual, taxa de −50% a 100% ao mês |
+| Sazonal | fator do perfil aprovado | Comércio e serviços com meses fortes e fracos |
+| Manual | valor digitado | Quando o cliente já tem os números |
+
+Cada mês gera uma linha de **memória de cálculo** (fórmula, entradas e resultado), gravada com o
+demonstrativo e copiada para a retificadora. Ajustar um mês à mão troca a memória por "Informado
+pelo usuário". Aplicar só é possível em rascunho e entra no histórico de alterações.
+
+**Sazonalidade:** o sistema não inventa fatores. Um perfil é cadastrado com CNAE, 12 fatores
+(1,00 = mês médio) e a **fonte** dos números, e só pode ser usado depois de aprovado por um
+admin ou revisor. Alterar um perfil desfaz a aprovação.
+
+API: `POST /calculo/projetar` (simula, sem gravar), `POST /demonstrativos/{id}/projecao` (aplica),
+`GET /demonstrativos/{id}/projecao` (consulta), `GET/POST/PUT /sazonalidades`, `POST /sazonalidades/{id}/aprovar`.
 
 ## Fidelidade ao modelo do BNB
 

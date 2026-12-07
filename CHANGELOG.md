@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.4.0 · 07/12/2026 · Etapa 4
+- Projetor de 12 meses: métodos uniforme, rampa, crescimento composto, sazonal e manual,
+  todos por pesos, com o mês 12 fechando o total ao centavo.
+- Memória de cálculo por mês gravada com o demonstrativo (cenário + memória), copiada na retificadora;
+  ajuste manual passa a ser registrado como valor informado pelo usuário.
+- Perfis de sazonalidade por CNAE com fonte obrigatória e aprovação por admin ou revisor;
+  perfil não aprovado é recusado; alterar desfaz a aprovação.
+- Tela de receitas: simular, comparar até 4 métodos lado a lado e aplicar.
+
 ## 0.3.0 · 07/12/2026 · Etapa 3
 - API do demonstrativo: rascunho, conteúdo, profissional, aprovação de textos, aprovação,
   reabertura, emissão com registro dos documentos, retificadora (nova versão) e prévia do PDF.

@@ -118,6 +118,7 @@ class DemonstrativoVersao(Base):
     itens: Mapped[list[ItemProduto]] = relationship(cascade="all, delete-orphan", order_by="ItemProduto.ordem")
     receitas: Mapped[list[ReceitaMensal]] = relationship(cascade="all, delete-orphan", order_by="ReceitaMensal.mes")
     textos: Mapped[list[TextoSecao]] = relationship(cascade="all, delete-orphan")
+    cenarios: Mapped[list[CenarioProjecao]] = relationship(cascade="all, delete-orphan")
     __table_args__ = (UniqueConstraint("demonstrativo_id", "numero"),
                       CheckConstraint("tipo in ('original','retificadora')", name="ck_versao_tipo"))
 
@@ -201,6 +202,7 @@ class CenarioProjecao(Base):
     metodo: Mapped[str] = mapped_column(String(20))      # uniforme | rampa | sazonal | manual
     parametros: Mapped[dict] = mapped_column(JSON, default=dict)
     mes_inicial: Mapped[date | None] = mapped_column(Date)
+    memoria: Mapped[list[MemoriaCalculo]] = relationship(cascade="all, delete-orphan", order_by="MemoriaCalculo.mes")
 
 
 class MemoriaCalculo(Base):

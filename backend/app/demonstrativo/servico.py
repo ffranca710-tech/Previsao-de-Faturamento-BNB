@@ -15,12 +15,13 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.calculo import projecao as proj
 from app.calculo.motor import Item, conferir
 from app.config import config
 from app.demonstrativo.dados import DadosDemonstrativo, Representante
 from app.excel.gerador import gerar
-from app.models import (SECOES, Demonstrativo, DemonstrativoVersao, DocumentoGerado, ItemProduto,
-                        ReceitaMensal, TextoSecao)
+from app.models import (SECOES, CenarioProjecao, Demonstrativo, DemonstrativoVersao, DocumentoGerado,
+                        ItemProduto, MemoriaCalculo, ReceitaMensal, SazonalidadeCnae, TextoSecao)
 from app.validacao.demonstrativo import Pendencia, validar
 
 
@@ -66,6 +67,13 @@ def salvar_conteudo(d: Demonstrativo, conteudo: dict) -> DemonstrativoVersao:
                 por_mes[mes] = ReceitaMensal(mes=mes)
                 v.receitas.append(por_mes[mes])
             por_mes[mes].receita_prevista = valores[mes - 1]
+        cenario = v.cenarios[0] if v.cenarios else None
+        projetado = [m.resultado for m in cenario.memoria] if cenario else None
+        if projetado != list(valores):
+            # Valores alterados à mão: a memória passa a registrar a digitação do usuário.
+            v.cenarios.clear()
+            if all(x is not None for x in valores):
+                _registrar(v, proj.manual(valores), {}, None)
     if "textos" in conteudo:
         atuais = {t.secao: t for t in v.textos}
         for secao, texto in conteudo["textos"].items():
@@ -177,7 +185,12 @@ def retificar(d: Demonstrativo, usuario_id: int) -> DemonstrativoVersao:
                                data_demonstrativo=ant.data_demonstrativo, atividade=ant.atividade, cnae=ant.cnae)
     nova.itens = [ItemProduto(ordem=i.ordem, nome=i.nome, quantidade_ano=i.quantidade_ano,
                               valor_unitario=i.valor_unitario, valor_total=i.valor_total) for i in ant.itens]
-    nova.receitas = [ReceitaMensal(mes=r.mes, receita_prevista=r.receita_prevista) for r in ant.receitas]
+    nova.receitas = [ReceitaMensal(mes=r.mes, receita_prevista=r.receita_prevista, mes_referencia=r.mes_referencia)
+                     for r in ant.receitas]
+    nova.cenarios = [CenarioProjecao(metodo=c.metodo, parametros=dict(c.parametros), mes_inicial=c.mes_inicial,
+                                     memoria=[MemoriaCalculo(mes=m.mes, formula=m.formula, entradas=dict(m.entradas),
+                                                             resultado=m.resultado) for m in c.memoria])
+                     for c in ant.cenarios]
     # O quadro J39 vira "Justificativa para o Ajuste das Receitas": começa vazio, para ser escrito.
     nova.textos = [TextoSecao(secao=t.secao, texto=t.texto, origem=t.origem, status="editado")
                    for t in ant.textos if t.secao != "comentario_receita"]
@@ -186,3 +199,51 @@ def retificar(d: Demonstrativo, usuario_id: int) -> DemonstrativoVersao:
     d.status = "rascunho"
     atualizar_totais(nova)
     return nova
+
+
+def calcular_projecao(sessao: Session, metodo: str, parametros: dict, total) -> proj.Projecao:
+    """Monta a projeção pelo método escolhido. Sazonalidade só a partir de perfil cadastrado e aprovado."""
+    if metodo == "uniforme":
+        return proj.uniforme(total)
+    if metodo == "rampa":
+        return proj.rampa(total, parametros.get("percentual_inicial"), parametros.get("meses_ate_estabilizar", 0))
+    if metodo == "crescimento":
+        return proj.crescimento(total, parametros.get("taxa_mensal"))
+    if metodo == "sazonal":
+        perfil = sessao.get(SazonalidadeCnae, parametros.get("sazonalidade_id") or 0)
+        if not perfil or not perfil.aprovado_por:
+            raise proj.ParametroInvalido("Escolha um perfil de sazonalidade cadastrado e aprovado.")
+        return proj.sazonal(total, perfil.fatores, perfil.fonte)
+    if metodo == "manual":
+        return proj.manual(parametros.get("valores") or [])
+    raise proj.ParametroInvalido(f"Método desconhecido. Use: {', '.join(proj.METODOS)}.")
+
+
+def _registrar(v: DemonstrativoVersao, p: proj.Projecao, parametros: dict, mes_inicial):
+    v.cenarios.clear()
+    v.cenarios.append(CenarioProjecao(
+        metodo=p.metodo, parametros={**parametros, "total_anual": format(p.total, "f"), "descricao": p.descricao},
+        mes_inicial=mes_inicial,
+        memoria=[MemoriaCalculo(mes=m.mes, formula=m.formula, resultado=m.resultado,
+                                entradas={"peso": format(p.pesos[m.mes - 1], "f")}) for m in p.memoria]))
+
+
+def aplicar_projecao(d: Demonstrativo, p: proj.Projecao, parametros: dict, mes_inicial=None) -> DemonstrativoVersao:
+    exigir_editavel(d)
+    v = versao_atual(d)
+    por_mes = {r.mes: r for r in v.receitas}
+    for mes in range(1, 13):
+        r = por_mes.get(mes) or ReceitaMensal(mes=mes)
+        if mes not in por_mes:
+            v.receitas.append(r)
+        r.receita_prevista = p.receitas[mes - 1]
+        r.mes_referencia = _somar_meses(mes_inicial, mes - 1) if mes_inicial else None
+    _registrar(v, p, parametros, mes_inicial)
+    atualizar_totais(v)
+    return v
+
+
+def _somar_meses(d, n):
+    from datetime import date
+    total = d.month - 1 + n
+    return date(d.year + total // 12, total % 12 + 1, 1)

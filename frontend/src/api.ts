@@ -20,6 +20,16 @@ export type Demonstrativo = {
   versao_atual: number; versoes: { numero: number; tipo: string; criado_em: string }[]; versao: Versao
   pendencias: Pendencia[]
 }
+export type Passo = { mes: number; formula: string; resultado: string }
+export type Projecao = {
+  metodo: 'uniforme' | 'rampa' | 'crescimento' | 'sazonal' | 'manual'; descricao: string; total_anual: string
+  pesos: string[]; receitas_mensais: string[]; memoria: Passo[]; parametros: Record<string, unknown>; mes_inicial: string | null
+}
+export type ProjecaoPedido = {
+  metodo: string; total_anual?: string | null; percentual_inicial?: string; meses_ate_estabilizar?: number
+  taxa_mensal?: string; sazonalidade_id?: number; mes_inicial?: string | null
+}
+export type Sazonalidade = { id: number; codigo_cnae: string; fatores: string[]; fonte: string; aprovado: boolean }
 export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
 
 const CHAVE = 'drp_token'
@@ -79,5 +89,11 @@ export const api = {
   retificar: (id: number, motivo: string) => json<Demonstrativo>('POST', `/demonstrativos/${id}/retificar`, { motivo }),
   distribuir: (total_anual: string) => json<{ receitas_mensais: string[]; memoria: { mes: number; formula: string }[] }>(
     'POST', '/calculo/distribuir-uniforme', { total_anual }),
+  simular: (p: ProjecaoPedido) => json<Projecao>('POST', '/calculo/projetar', p),
+  aplicarProjecao: (id: number, p: ProjecaoPedido) => json<Demonstrativo>('POST', `/demonstrativos/${id}/projecao`, p),
+  projecao: (id: number) => json<Projecao | null>('GET', `/demonstrativos/${id}/projecao`),
+  sazonalidades: (cnae?: string) => json<Sazonalidade[]>('GET', `/sazonalidades${cnae ? `?cnae=${encodeURIComponent(cnae)}` : ''}`),
+  criarSazonalidade: (s: unknown) => json<Sazonalidade>('POST', '/sazonalidades', s),
+  aprovarSazonalidade: (sid: number) => json<Sazonalidade>('POST', `/sazonalidades/${sid}/aprovar`),
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
 }
