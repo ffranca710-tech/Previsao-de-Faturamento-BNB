@@ -1,0 +1,83 @@
+// Cliente da API. Nenhum cálculo financeiro é feito no navegador: totais vêm sempre da API.
+export type Pendencia = { nivel: 'erro' | 'aviso'; campo: string; mensagem: string }
+export type Representante = { nome: string; cpf: string; ordem: number }
+export type Empresa = {
+  id: number; razao_social: string; documento: string; tipo_documento: string; municipio: string; uf: string
+  municipio_uf: string; cnae_principal: string | null; representantes: Representante[]
+}
+export type Profissional = { id: number; nome: string; conselho: string; registro: string; uf: string; texto_modelo: string }
+export type Item = { ordem?: number; nome: string; quantidade_ano: string | null; valor_unitario: string | null; valor_total?: string | null }
+export type Texto = { secao: string; texto: string; origem: string; status: 'sugerido' | 'editado' | 'aprovado'; aprovado_em: string | null }
+export type Documento = { id: number; tipo: 'xlsx' | 'pdf' | 'xls'; sha256: string; versao_modelo_bnb: string; gerado_em: string }
+export type Versao = {
+  numero: number; tipo: 'original' | 'retificadora'; data_demonstrativo: string | null; atividade: string | null
+  cnae: string | null; itens: Item[]; receitas_mensais: (string | null)[]; textos: Record<string, Texto>
+  total_produtos: string; total_meses: string; diferenca: string; motivo_diferenca: string | null
+  hash_conteudo: string | null; documentos: Documento[]
+}
+export type Demonstrativo = {
+  id: number; status: 'rascunho' | 'aprovado' | 'emitido'; empresa: Empresa; profissional: Profissional | null
+  versao_atual: number; versoes: { numero: number; tipo: string; criado_em: string }[]; versao: Versao
+  pendencias: Pendencia[]
+}
+export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
+
+const CHAVE = 'drp_token'
+export const sessao = {
+  token: () => sessionStorage.getItem(CHAVE),
+  entrar: (t: string) => sessionStorage.setItem(CHAVE, t),
+  sair: () => sessionStorage.removeItem(CHAVE),
+}
+
+export class ErroApi extends Error {
+  status: number
+  constructor(status: number, mensagem: string) { super(mensagem); this.status = status }
+}
+
+function mensagemDeErro(corpo: unknown): string {
+  const d = (corpo as { detail?: unknown })?.detail
+  if (typeof d === 'string') return d
+  if (Array.isArray(d)) {
+    return d.map((x: { msg?: string; mensagem?: string; loc?: unknown[]; campo?: string }) =>
+      x.mensagem ? `${x.campo}: ${x.mensagem}` : `${(x.loc ?? []).slice(1).join('.')}: ${x.msg}`).join('\n')
+  }
+  return 'Erro inesperado.'
+}
+
+async function req(metodo: string, url: string, corpo?: unknown, form = false): Promise<Response> {
+  const headers: Record<string, string> = {}
+  const t = sessao.token()
+  if (t) headers.Authorization = `Bearer ${t}`
+  let body: BodyInit | undefined
+  if (form) { body = new URLSearchParams(corpo as Record<string, string>) }
+  else if (corpo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(corpo) }
+  const r = await fetch(url, { method: metodo, headers, body })
+  if (r.status === 401 && url !== '/auth/login') { sessao.sair(); location.hash = '' }
+  if (!r.ok) throw new ErroApi(r.status, mensagemDeErro(await r.json().catch(() => null)))
+  return r
+}
+
+const json = async <T,>(m: string, u: string, c?: unknown) => (await req(m, u, c)).json() as Promise<T>
+
+export const api = {
+  login: async (email: string, senha: string) =>
+    sessao.entrar((await (await req('POST', '/auth/login', { username: email, password: senha }, true)).json()).access_token),
+  eu: () => json<{ nome: string; papel: string }>('GET', '/auth/eu'),
+  empresas: () => json<Empresa[]>('GET', '/empresas'),
+  criarEmpresa: (e: unknown) => json<Empresa>('POST', '/empresas', e),
+  profissionais: () => json<Profissional[]>('GET', '/profissionais'),
+  criarProfissional: (p: unknown) => json<Profissional>('POST', '/profissionais', p),
+  demonstrativos: () => json<Resumo[]>('GET', '/demonstrativos'),
+  criar: (empresa_id: number, profissional_id?: number) => json<Demonstrativo>('POST', '/demonstrativos', { empresa_id, profissional_id }),
+  obter: (id: number) => json<Demonstrativo>('GET', `/demonstrativos/${id}`),
+  salvar: (id: number, conteudo: unknown) => json<Demonstrativo>('PUT', `/demonstrativos/${id}/conteudo`, conteudo),
+  definirProfissional: (id: number, pid: number) => json<Demonstrativo>('PUT', `/demonstrativos/${id}/profissional/${pid}`),
+  aprovarTexto: (id: number, secao: string) => json<Demonstrativo>('POST', `/demonstrativos/${id}/textos/${secao}/aprovar`),
+  aprovar: (id: number) => json<Demonstrativo>('POST', `/demonstrativos/${id}/aprovar`),
+  reabrir: (id: number, motivo: string) => json<Demonstrativo>('POST', `/demonstrativos/${id}/reabrir`, { motivo }),
+  emitir: (id: number, formatos: string[]) => json<Demonstrativo>('POST', `/demonstrativos/${id}/emitir`, { formatos }),
+  retificar: (id: number, motivo: string) => json<Demonstrativo>('POST', `/demonstrativos/${id}/retificar`, { motivo }),
+  distribuir: (total_anual: string) => json<{ receitas_mensais: string[]; memoria: { mes: number; formula: string }[] }>(
+    'POST', '/calculo/distribuir-uniforme', { total_anual }),
+  arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
+}

@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.3.0 · 07/12/2026 · Etapa 3
+- API do demonstrativo: rascunho, conteúdo, profissional, aprovação de textos, aprovação,
+  reabertura, emissão com registro dos documentos, retificadora (nova versão) e prévia do PDF.
+- Aprovação grava o hash do conteúdo; a emissão recusa se os dados mudaram depois.
+- Telas React em 5 etapas, com prévia do PDF e download; servidas pela API em /app.
+- Dockerfile único (telas + API + LibreOffice) e volume para os documentos emitidos.
+- Teste de ponta a ponta no navegador (Playwright).
+
 ## 0.2.0 · 07/12/2026 · Etapa 2
 - Gerador de .xlsx, PDF e .xls com SHA-256 por arquivo.
 - Regra de impressão da macro Impr_Dem: oculta linhas com indicador 0 (15 a 90) e sempre 46 a 53.

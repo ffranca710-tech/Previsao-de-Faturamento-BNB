@@ -12,7 +12,7 @@ services:
       retries: 10
 
   api:
-    build: ./backend
+    build: .
     depends_on:
       banco: {condition: service_healthy}
     environment:
@@ -20,7 +20,9 @@ services:
       DRP_JWT_SEGREDO: ${DRP_JWT_SEGREDO:?defina DRP_JWT_SEGREDO no arquivo .env}
       DRP_ADMIN_EMAIL: ${DRP_ADMIN_EMAIL:-}
       DRP_ADMIN_SENHA: ${DRP_ADMIN_SENHA:-}
+    volumes: [documentos:/dados/documentos]
     ports: ["127.0.0.1:8000:8000"]
 
 volumes:
   dados_banco:
+  documentos:

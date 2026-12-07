@@ -93,6 +93,8 @@ class Demonstrativo(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     versoes: Mapped[list[DemonstrativoVersao]] = relationship(back_populates="demonstrativo",
                                                               order_by="DemonstrativoVersao.numero")
+    empresa: Mapped[Empresa] = relationship()
+    profissional: Mapped[Profissional | None] = relationship()
     __table_args__ = (CheckConstraint("status in ('rascunho','em_revisao','aprovado','emitido')",
                                       name="ck_demonstrativo_status"),)
 

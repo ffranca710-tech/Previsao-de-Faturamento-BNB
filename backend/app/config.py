@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,6 +12,8 @@ class Config(BaseSettings):
     jwt_minutos: int = 60
     admin_email: str | None = None
     admin_senha: str | None = None
+    pasta_documentos: str = "./documentos"
+    pasta_frontend: str = str(Path(__file__).resolve().parents[2] / "frontend" / "dist")
 
 
 @lru_cache
