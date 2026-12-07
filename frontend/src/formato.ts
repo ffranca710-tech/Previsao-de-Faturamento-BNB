@@ -19,7 +19,7 @@ export function moeda(valor: string | null | undefined): string {
 
 export const STATUS: Record<string, string> = {
   rascunho: 'Rascunho', aprovado: 'Aprovado', emitido: 'Emitido', editado: 'Aguardando aprovação',
-  sugerido: 'Sugerido', original: 'Original', retificadora: 'Retificadora',
+  sugerido: 'Sugerido', arquivado: 'Arquivado', original: 'Original', retificadora: 'Retificadora',
 }
 
 export const SECOES: { chave: string; titulo: string; linhas: number }[] = [
@@ -29,3 +29,7 @@ export const SECOES: { chave: string; titulo: string; linhas: number }[] = [
   { chave: 'experiencia', titulo: 'Conhecimento e experiências anteriores na atividade', linhas: 4 },
   { chave: 'origem_recursos', titulo: 'Origem e disponibilidade dos recursos próprios a serem aportados no empreendimento', linhas: 4 },
 ]
+
+export const LACUNA = /\[preencher:[^\]]*\]/gi
+export const lacunas = (texto: string) => texto.match(LACUNA) ?? []
+export const NIVEL: Record<string, string> = { subclasse: 'Subclasse', classe: 'Classe', divisao: 'Divisão', geral: 'Todas as atividades' }

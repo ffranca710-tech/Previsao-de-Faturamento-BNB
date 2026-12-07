@@ -173,6 +173,11 @@ class CnaeSubclasse(Base):
     secao: Mapped[str] = mapped_column(String(1))
     versao_tabela: Mapped[str] = mapped_column(String(10))
     importado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    classe_descricao: Mapped[str | None] = mapped_column(String(300))
+    grupo_descricao: Mapped[str | None] = mapped_column(String(300))
+    divisao_descricao: Mapped[str | None] = mapped_column(String(300))
+    secao_descricao: Mapped[str | None] = mapped_column(String(300))
+    busca: Mapped[str | None] = mapped_column(Text)     # código + descrições em minúsculas e sem acento
 
 
 class ModeloJustificativa(Base):
@@ -181,9 +186,14 @@ class ModeloJustificativa(Base):
     codigo_cnae: Mapped[str] = mapped_column(String(9), index=True)
     secao: Mapped[str] = mapped_column(String(30))
     texto: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(10), default="rascunho")
+    status: Mapped[str] = mapped_column(String(10), default="rascunho")   # rascunho | aprovado | arquivado
     autor_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     versao: Mapped[int] = mapped_column(Integer, default=1)
+    titulo: Mapped[str | None] = mapped_column(String(120))
+    observacao: Mapped[str | None] = mapped_column(Text)
+    aprovado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
+    aprovado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class SazonalidadeCnae(Base):

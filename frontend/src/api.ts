@@ -30,6 +30,16 @@ export type ProjecaoPedido = {
   taxa_mensal?: string; sazonalidade_id?: number; mes_inicial?: string | null
 }
 export type Sazonalidade = { id: number; codigo_cnae: string; fatores: string[]; fonte: string; aprovado: boolean }
+export type Cnae = {
+  codigo: string; descricao: string; classe: string; classe_descricao: string | null; grupo: string; grupo_descricao: string | null
+  divisao: string; divisao_descricao: string | null; secao: string; secao_descricao: string | null
+}
+export type Modelo = {
+  id: number; codigo_cnae: string; nivel: 'subclasse' | 'classe' | 'divisao' | 'geral'; secao: string; titulo: string | null
+  texto: string; observacao: string | null; status: 'rascunho' | 'aprovado' | 'arquivado'; versao: number
+  autor_id: number | null; aprovado_por: number | null; aprovado_em: string | null; lacunas: number
+}
+export type Sugestao = { modelo: Modelo; texto_preenchido: string; lacunas: string[] }
 export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
 
 const CHAVE = 'drp_token'
@@ -95,5 +105,16 @@ export const api = {
   sazonalidades: (cnae?: string) => json<Sazonalidade[]>('GET', `/sazonalidades${cnae ? `?cnae=${encodeURIComponent(cnae)}` : ''}`),
   criarSazonalidade: (s: unknown) => json<Sazonalidade>('POST', '/sazonalidades', s),
   aprovarSazonalidade: (sid: number) => json<Sazonalidade>('POST', `/sazonalidades/${sid}/aprovar`),
+  buscarCnae: (q: string) => json<Cnae[]>('GET', `/cnae?q=${encodeURIComponent(q)}`),
+  cnae: (codigo: string) => json<Cnae>('GET', `/cnae/${codigo}`),
+  modelos: (filtro: Record<string, string> = {}) =>
+    json<Modelo[]>('GET', `/modelos?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`),
+  criarModelo: (m: unknown) => json<Modelo>('POST', '/modelos', m),
+  alterarModelo: (id: number, m: unknown) => json<Modelo>('PUT', `/modelos/${id}`, m),
+  aprovarModelo: (id: number) => json<Modelo>('POST', `/modelos/${id}/aprovar`),
+  arquivarModelo: (id: number) => json<Modelo>('POST', `/modelos/${id}/arquivar`),
+  sugestoes: (id: number, secao: string) => json<Sugestao[]>('GET', `/demonstrativos/${id}/modelos?secao=${secao}`),
+  usarModelo: (id: number, secao: string, mid: number) =>
+    json<Demonstrativo>('POST', `/demonstrativos/${id}/textos/${secao}/usar-modelo/${mid}`),
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
 }

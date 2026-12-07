@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Empresa, type Profissional, type Sazonalidade } from '../api'
 import { paraDecimal } from '../formato'
+import CampoCnae from './CampoCnae'
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
 
@@ -43,7 +44,7 @@ export default function Cadastros() {
             <label className="cresce">Município<input value={e.municipio} onChange={(x) => setE({ ...e, municipio: x.target.value })} required /></label>
             <label>UF<select value={e.uf} onChange={(x) => setE({ ...e, uf: x.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></label>
           </div>
-          <label>CNAE principal (0000-0/00)<input value={e.cnae_principal} onChange={(x) => setE({ ...e, cnae_principal: x.target.value })} placeholder="opcional" /></label>
+          <CampoCnae valor={e.cnae_principal} aoMudar={(c) => setE({ ...e, cnae_principal: c })} rotulo="CNAE principal (opcional)" />
           <h4>Representantes (até 5)</h4>
           {reps.map((r, i) => (
             <div className="linha" key={i}>
@@ -111,7 +112,7 @@ function Sazonalidades() {
       <p className="suave">Fator 1,00 = mês médio. Ex.: 1,20 em dezembro = 20% acima da média. Informe a origem dos números (histórico de faturamento da empresa, estudo setorial etc.). O sistema não sugere fatores.</p>
       {msg && <p className="ok">{msg}</p>}
       {erro && <p className="erro">{erro}</p>}
-      <label>CNAE (0000-0/00)<input value={cnae} onChange={(x) => setCnae(x.target.value)} required /></label>
+      <CampoCnae valor={cnae} aoMudar={setCnae} rotulo="CNAE do perfil" />
       <div className="fatores">{fatores.map((f, i) => (
         <label key={i}>{MES[i]}<input className="num" value={f} onChange={(x) => setFatores(fatores.map((y, j) => j === i ? x.target.value : y))} /></label>))}</div>
       <label>Fonte dos fatores<textarea rows={2} value={fonte} onChange={(x) => setFonte(x.target.value)} required minLength={10} /></label>

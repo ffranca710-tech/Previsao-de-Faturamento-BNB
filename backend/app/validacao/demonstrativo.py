@@ -5,6 +5,7 @@ Erros bloqueiam a geração do documento. Avisos são mostrados, mas não bloque
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 from app.calculo.motor import MAX_ITENS, conferir
@@ -29,6 +30,9 @@ class DemonstrativoInvalido(Exception):
 
 # Capacidade aproximada das caixas de texto mescladas (Trebuchet MS 12), calibrada com o
 # exemplo preenchido do próprio BNB. É estimativa: por isso gera AVISO, não erro.
+# Lacuna deixada por modelo da biblioteca: precisa ser trocada por dado real antes de aprovar.
+LACUNA = re.compile(r"\[preencher:[^\]]*\]", re.IGNORECASE)
+
 CAPACIDADE = {  # campo: (caracteres por linha, linhas visíveis)
     "comentario_receita": (60, 8),
     "canais_venda": (120, 4), "clientes": (120, 4), "experiencia": (120, 4), "origem_recursos": (120, 4),
@@ -117,6 +121,9 @@ def validar(d: DadosDemonstrativo) -> list[Pendencia]:
         if not texto:
             erro(campo, "Texto obrigatório.")
             continue
+        faltando = LACUNA.findall(texto)
+        if faltando:
+            erro(campo, f"Complete {len(faltando)} lacuna(s) [preencher: ...] com dados reais do cliente.")
         por_linha, max_linhas = CAPACIDADE[campo]
         n = linhas_estimadas(texto, por_linha)
         if n > max_linhas:

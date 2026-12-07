@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { api, type Demonstrativo, type Profissional } from '../api'
-import { moeda, paraDecimal, SECOES, STATUS } from '../formato'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Demonstrativo, type Profissional, type Sugestao } from '../api'
+import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS } from '../formato'
+import CampoCnae from './CampoCnae'
 import Projetor from './Projetor'
 
 const ETAPAS = ['Identificação', 'Produtos e serviços', 'Receitas 12 meses', 'Textos', 'Revisão e emissão']
@@ -69,8 +70,8 @@ function Identificacao({ d, editavel, executar }: Props) {
       <div className="linha">
         <label>Data do demonstrativo<input type="date" value={data} disabled={!editavel} onChange={(e) => setData(e.target.value)} /></label>
         <label className="cresce">Atividade<input value={atividade} disabled={!editavel} maxLength={300} onChange={(e) => setAtividade(e.target.value)} /></label>
-        <label>CNAE<input value={cnae} disabled={!editavel} placeholder="0000-0/00" onChange={(e) => setCnae(e.target.value)} /></label>
       </div>
+      <CampoCnae valor={cnae} desabilitado={!editavel} aoMudar={setCnae} rotulo="CNAE da atividade (define os modelos de texto)" />
       <label>Profissional habilitado
         <select value={d.profissional?.id ?? ''} disabled={!editavel} onChange={(e) => executar(() => api.definirProfissional(d.id, Number(e.target.value)))}>
           <option value="">Selecione…</option>
@@ -163,8 +164,18 @@ function Receitas({ d, editavel, executar }: Props) {
 }
 
 function Textos({ d, editavel, executar }: Props) {
-  const [textos, setTextos] = useState<Record<string, string>>(() =>
-    Object.fromEntries(SECOES.map((s) => [s.chave, d.versao.textos[s.chave]?.texto ?? ''])))
+  const doServidor = () => Object.fromEntries(SECOES.map((s) => [s.chave, d.versao.textos[s.chave]?.texto ?? '']))
+  const [textos, setTextos] = useState<Record<string, string>>(doServidor)
+  const anterior = useRef(doServidor())
+  const [aberta, setAberta] = useState('')
+  useEffect(() => {
+    // Atualiza só as seções que mudaram no servidor (ex.: modelo usado), sem perder o que está sendo digitado nas outras.
+    const novo = doServidor()
+    const antes = anterior.current
+    setTextos((t) => Object.fromEntries(SECOES.map((s) => [s.chave, novo[s.chave] !== antes[s.chave] ? novo[s.chave] : t[s.chave]])))
+    anterior.current = novo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.versao.textos])
   const titulo = (chave: string, padrao: string) =>
     chave === 'comentario_receita' && d.versao.tipo === 'retificadora' ? 'Justificativa para o Ajuste das Receitas' : padrao
   return (
@@ -180,11 +191,17 @@ function Textos({ d, editavel, executar }: Props) {
               <strong>{titulo(s.chave, s.titulo)}</strong>
               {t && <span className={`selo ${t.status}`}>{STATUS[t.status]}</span>}
             </div>
-            <textarea rows={s.linhas} value={textos[s.chave]} disabled={!editavel}
+            {t && <span className="suave">Origem: {t.origem === 'biblioteca' ? 'biblioteca de modelos' : t.origem === 'ia' ? 'IA' : 'digitado'}</span>}
+            <textarea rows={s.linhas} value={textos[s.chave]} disabled={!editavel} aria-label={s.titulo}
               onChange={(e) => setTextos({ ...textos, [s.chave]: e.target.value })} />
+            {lacunas(textos[s.chave]).length > 0 && <p className="aviso lacunas">Complete com dados reais do cliente antes de aprovar: {lacunas(textos[s.chave]).join(' · ')}</p>}
+            {editavel && <button type="button" className="link biblioteca" onClick={() => setAberta(aberta === s.chave ? '' : s.chave)}>
+              {aberta === s.chave ? 'Fechar modelos' : 'Modelos da biblioteca'}</button>}
+            {aberta === s.chave && <Modelos d={d} secao={s.chave} usar={(mid) =>
+              executar(() => api.usarModelo(d.id, s.chave, mid), 'Modelo aplicado. Complete as lacunas, salve e aprove.').then(() => setAberta(''))} />}
             <div className="linha entre">
               <span className="suave">{textos[s.chave].length} caracteres{pend ? ` · ${pend.mensagem}` : ''}</span>
-              {editavel && t && t.status !== 'aprovado' && t.texto === textos[s.chave] &&
+              {editavel && t && t.status !== 'aprovado' && t.texto === textos[s.chave] && !lacunas(t.texto).length &&
                 <button className="secundario" onClick={() => executar(() => api.aprovarTexto(d.id, s.chave), 'Texto aprovado.')}>Aprovar texto</button>}
             </div>
           </div>
@@ -245,6 +262,27 @@ function Revisao({ d, executar }: Props) {
           </tbody></table>
       </>}
       {previa && <iframe className="previa" src={previa} title="Prévia do demonstrativo" />}
+    </div>
+  )
+}
+
+function Modelos({ d, secao, usar }: { d: Demonstrativo; secao: string; usar: (mid: number) => void }) {
+  const [lista, setLista] = useState<Sugestao[] | null>(null)
+  useEffect(() => { api.sugestoes(d.id, secao).then(setLista).catch(() => setLista([])) }, [d.id, secao])
+  const cnae = d.versao.cnae ?? d.empresa.cnae_principal
+  if (!lista) return <p className="suave">Carregando modelos…</p>
+  return (
+    <div className="modelos">
+      {!cnae && <p className="aviso">Informe o CNAE na Identificação para ver modelos específicos da atividade.</p>}
+      {lista.length === 0 && <p className="suave">Nenhum modelo aprovado para esta seção. Cadastre e aprove em Biblioteca.</p>}
+      {lista.map((s) => (
+        <div key={s.modelo.id} className="modelo">
+          <div className="linha entre"><strong>{s.modelo.titulo}</strong>
+            <span className="suave">{NIVEL[s.modelo.nivel]} {s.modelo.codigo_cnae !== '*' && s.modelo.codigo_cnae} · versão {s.modelo.versao}</span></div>
+          <p className="previa-texto">{s.texto_preenchido}</p>
+          <div className="linha entre"><span className="suave">{s.lacunas.length} lacuna(s) para completar</span>
+            <button type="button" className="secundario" onClick={() => usar(s.modelo.id)}>Usar este modelo</button></div>
+        </div>))}
     </div>
   )
 }

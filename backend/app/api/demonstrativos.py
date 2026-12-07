@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
+from app import biblioteca, cnae
 from app.api.deps import SessaoDep, UsuarioDep, exigir_papel
 from app.api.schemas import EmpresaSaida, ProfissionalSaida
 from app.calculo.motor import ZERO, distribuir_uniforme
@@ -199,6 +200,8 @@ def obter(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
 @rotas.put("/demonstrativos/{demonstrativo_id}/conteudo", response_model=DemonstrativoSaida)
 def salvar(demonstrativo_id: int, dados: ConteudoEntrada, sessao: SessaoDep, _: EditorDep):
     d = _obter(sessao, demonstrativo_id)
+    if not cnae.codigo_valido(sessao, dados.cnae):
+        raise HTTPException(422, f"CNAE {dados.cnae} não existe na tabela oficial CNAE 2.3.")
     definir_contexto(sessao, motivo=dados.motivo)
     _transicao(lambda: servico.salvar_conteudo(d, dados.model_dump(exclude_unset=True, exclude={"motivo"})))
     sessao.commit()
@@ -423,6 +426,11 @@ class SazonalidadeSaida(BaseModel):
     aprovado: bool = False
 
 
+def _exigir_cnae(sessao, codigo):
+    if not cnae.codigo_valido(sessao, codigo):
+        raise HTTPException(422, f"CNAE {codigo} não existe na tabela oficial CNAE 2.3.")
+
+
 def _perfil(sessao, sid: int) -> SazonalidadeCnae:
     s = sessao.get(SazonalidadeCnae, sid)
     if not s:
@@ -448,6 +456,7 @@ def listar_sazonalidades(sessao: SessaoDep, _: UsuarioDep, cnae: str | None = No
 def criar_sazonalidade(dados: SazonalidadeEntrada, sessao: SessaoDep, u: EditorDep):
     """Cadastra um perfil. Ele só pode ser usado depois de aprovado por um admin ou revisor."""
     definir_contexto(sessao, u.id, "Cadastro de perfil de sazonalidade")
+    _exigir_cnae(sessao, dados.codigo_cnae)
     s = SazonalidadeCnae(codigo_cnae=dados.codigo_cnae, fatores=[format(f, "f") for f in dados.fatores],
                          fonte=dados.fonte.strip())
     sessao.add(s)
@@ -459,6 +468,7 @@ def criar_sazonalidade(dados: SazonalidadeEntrada, sessao: SessaoDep, u: EditorD
 def alterar_sazonalidade(sid: int, dados: SazonalidadeEntrada, sessao: SessaoDep, u: EditorDep):
     """Alterar fatores ou fonte desfaz a aprovação: o perfil precisa ser aprovado de novo."""
     s = _perfil(sessao, sid)
+    _exigir_cnae(sessao, dados.codigo_cnae)
     definir_contexto(sessao, u.id, "Alteração de perfil de sazonalidade")
     s.codigo_cnae, s.fatores, s.fonte = dados.codigo_cnae, [format(f, "f") for f in dados.fatores], dados.fonte.strip()
     s.aprovado_por = None

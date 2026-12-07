@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import SessaoDep, UsuarioDep, exigir_papel
 from app.api.schemas import (EmpresaEntrada, EmpresaSaida, HistoricoSaida, ProfissionalEntrada,
                              ProfissionalSaida, Token, UsuarioCriar, UsuarioSaida)
+from app import cnae
 from app.core.auditoria import definir_contexto
 from app.core.seguranca import conferir_senha, criar_token, gerar_hash
 from app.models import Empresa, HistoricoAlteracao, Profissional, Representante, Usuario
@@ -58,12 +59,14 @@ def listar_profissionais(sessao: SessaoDep, _: UsuarioDep):
     return sessao.scalars(select(Profissional).order_by(Profissional.nome)).all()
 
 
-def _aplicar(empresa: Empresa, dados: EmpresaEntrada):
+def _aplicar(sessao, empresa: Empresa, dados: EmpresaEntrada):
     empresa.razao_social = dados.razao_social.strip()
     empresa.documento = dados.documento
     empresa.tipo_documento = tipo_documento(dados.documento)
     empresa.municipio = dados.municipio.strip()
     empresa.uf = dados.uf
+    if not cnae.codigo_valido(sessao, dados.cnae_principal):
+        raise HTTPException(422, f"CNAE {dados.cnae_principal} não existe na tabela oficial CNAE 2.3.")
     empresa.cnae_principal = dados.cnae_principal
     empresa.representantes = [Representante(nome=r.nome.strip(), cpf=r.cpf, ordem=i)
                               for i, r in enumerate(dados.representantes, start=1)]
@@ -73,7 +76,7 @@ def _aplicar(empresa: Empresa, dados: EmpresaEntrada):
 def criar_empresa(dados: EmpresaEntrada, sessao: SessaoDep, _: EditorDep):
     definir_contexto(sessao, motivo=dados.motivo)
     e = Empresa()
-    _aplicar(e, dados)
+    _aplicar(sessao, e, dados)
     sessao.add(e)
     try:
         sessao.commit()
@@ -90,7 +93,7 @@ def alterar_empresa(empresa_id: int, dados: EmpresaEntrada, sessao: SessaoDep, _
     definir_contexto(sessao, motivo=dados.motivo)
     e.representantes.clear()
     sessao.flush()
-    _aplicar(e, dados)
+    _aplicar(sessao, e, dados)
     sessao.commit()
     return e
 

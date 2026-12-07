@@ -15,7 +15,9 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByLabel('Razão social').fill('Empresa Exemplo Ltda')
   await page.getByLabel('CNPJ ou CPF').fill('11.444.777/0001-62')
   await page.getByLabel('Município').fill('Fortaleza')
-  await page.getByLabel('CNAE principal (0000-0/00)').fill('8690-9/01')
+  await page.getByLabel('CNAE principal (opcional)').fill('práticas integrativas')
+  await page.getByRole('option').filter({ hasText: '8690-9/01' }).click()
+  await expect(page.locator('.cnae-escolhido').first()).toContainText('Atividades de práticas integrativas')
   await page.getByPlaceholder('Nome').fill('Representante de Teste')
   await page.getByPlaceholder('CPF').fill('529.982.247-25')
   await page.getByRole('button', { name: 'Cadastrar empresa' }).click()
@@ -29,7 +31,8 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await expect(page.locator('.ok')).toHaveText('Profissional cadastrado.')
 
   // Perfil de sazonalidade fictício: só pode ser usado depois de aprovado
-  await page.getByLabel('CNAE (0000-0/00)', { exact: true }).fill('8690-9/01')
+  await page.getByLabel('CNAE do perfil').fill('8690-9/01')
+  await page.getByRole('option').filter({ hasText: '8690-9/01' }).click()
   const fatores = ['0,80', '0,80', '0,90', '1,00', '1,00', '1,00', '1,10', '1,10', '1,00', '1,00', '1,10', '1,20']
   for (let i = 0; i < 12; i++) await page.locator('.fatores input').nth(i).fill(fatores[i])
   await page.getByLabel('Fonte dos fatores').fill('Dados fictícios para teste automatizado')
@@ -39,6 +42,26 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await expect(page.locator('form.cartao').last().locator('.ok')).toHaveText('Perfil aprovado.')
   await foto('1-cadastros')
 
+  // Biblioteca: novo modelo específico da subclasse e aprovação dos modelos
+  await page.getByRole('navigation').getByRole('link', { name: 'Biblioteca' }).click()
+  await page.getByLabel('Vale para').selectOption('subclasse')
+  await page.getByLabel('Seção').first().selectOption('clientes')
+  await page.getByLabel('CNAE de referência').fill('8690901')
+  await page.getByRole('option').filter({ hasText: '8690-9/01' }).click()
+  await page.getByLabel('Título').fill('Práticas integrativas: clientes')
+  await page.getByLabel('Texto', { exact: true }).fill('Atendimento a pacientes de {{municipio_uf}} e região, encaminhados por [preencher: origem dos pacientes].')
+  await page.getByRole('button', { name: 'Salvar modelo' }).click()
+  await expect(page.locator('.ok')).toHaveText('Modelo salvo como rascunho. Ele precisa ser aprovado.')
+  await page.getByLabel('Situação').selectOption('rascunho')
+  await expect(page.locator('.modelo-item')).toHaveCount(16)
+  for (let i = 16; i > 0; i--) {
+    await page.getByRole('button', { name: 'Aprovar', exact: true }).first().click()
+    await expect(page.locator('.modelo-item')).toHaveCount(i - 1)
+  }
+  await page.getByLabel('Situação').selectOption('aprovado')
+  await expect(page.locator('.modelo-item')).toHaveCount(16)
+  await foto('1b-biblioteca')
+
   await page.getByRole('navigation').getByRole('link', { name: 'Demonstrativos', exact: true }).click()
   await expect(page.locator('select').nth(0).locator('option')).toHaveCount(2)
   await expect(page.locator('select').nth(1).locator('option')).toHaveCount(2)
@@ -47,7 +70,7 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByRole('button', { name: 'Novo demonstrativo' }).click()
 
   await page.getByLabel('Data do demonstrativo').fill('2026-12-07')
-  await page.getByLabel('Atividade').fill('Atividade de teste')
+  await page.getByLabel('Atividade', { exact: true }).fill('Atividade de teste')
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.locator('.ok')).toHaveText('Salvo.')
   await foto('2-identificacao')
@@ -84,6 +107,19 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
   const areas = page.locator('textarea')
+  // modelo da biblioteca: mais específico primeiro, preenchido com dados do cadastro e com lacunas
+  const blocoClientes = page.locator('.bloco-texto').nth(2)
+  await blocoClientes.getByRole('button', { name: 'Modelos da biblioteca' }).click()
+  await expect(blocoClientes.locator('.modelo').first()).toContainText('Subclasse 8690-9/01')
+  await expect(blocoClientes.locator('.modelo').first()).toContainText('FORTALEZA - CE e região')
+  await blocoClientes.scrollIntoViewIfNeeded()
+  await foto('5-modelos-sugeridos')
+  await blocoClientes.getByRole('button', { name: 'Usar este modelo' }).first().click()
+  await expect(page.locator('.ok')).toHaveText('Modelo aplicado. Complete as lacunas, salve e aprove.')
+  await expect(areas.nth(2)).toHaveValue(/FORTALEZA - CE e região, encaminhados por \[preencher: origem dos pacientes\]/)
+  await expect(blocoClientes.locator('.lacunas')).toBeVisible()
+  await expect(blocoClientes.getByRole('button', { name: 'Aprovar texto' })).toHaveCount(0)
+  await foto('5a-textos-biblioteca')
   for (let i = 0; i < 5; i++) await areas.nth(i).fill(`Texto de teste da seção ${i + 1}.`)
   await page.getByRole('button', { name: 'Salvar textos' }).click()
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Aprovar texto' }).first().click()

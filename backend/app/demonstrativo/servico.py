@@ -22,7 +22,7 @@ from app.demonstrativo.dados import DadosDemonstrativo, Representante
 from app.excel.gerador import gerar
 from app.models import (SECOES, CenarioProjecao, Demonstrativo, DemonstrativoVersao, DocumentoGerado,
                         ItemProduto, MemoriaCalculo, ReceitaMensal, SazonalidadeCnae, TextoSecao)
-from app.validacao.demonstrativo import Pendencia, validar
+from app.validacao.demonstrativo import LACUNA, Pendencia, validar
 
 
 class TransicaoInvalida(Exception):
@@ -100,6 +100,8 @@ def aprovar_texto(d: Demonstrativo, secao: str, usuario_id: int) -> TextoSecao:
     t = next((t for t in versao_atual(d).textos if t.secao == secao), None)
     if t is None or not t.texto.strip():
         raise TransicaoInvalida("Não há texto nesta seção para aprovar.")
+    if LACUNA.search(t.texto):
+        raise TransicaoInvalida("O texto ainda tem lacunas [preencher: ...]. Troque-as por dados reais do cliente.")
     t.status, t.aprovado_por, t.aprovado_em = "aprovado", usuario_id, datetime.now(timezone.utc)
     return t
 
@@ -247,3 +249,28 @@ def _somar_meses(d, n):
     from datetime import date
     total = d.month - 1 + n
     return date(d.year + total // 12, total % 12 + 1, 1)
+
+
+def contexto_biblioteca(sessao: Session, d: Demonstrativo) -> dict[str, str]:
+    """Só dados já cadastrados: nada é inventado para preencher um modelo."""
+    from app import cnae
+    v = versao_atual(d)
+    codigo = v.cnae or d.empresa.cnae_principal or ""
+    sub = cnae.obter(sessao, codigo)
+    return {"empresa": d.empresa.razao_social, "municipio_uf": d.empresa.municipio_uf,
+            "atividade": v.atividade or "", "cnae": codigo, "cnae_descricao": sub.descricao if sub else ""}
+
+
+def usar_modelo(sessao: Session, d: Demonstrativo, modelo) -> TextoSecao:
+    from app import biblioteca
+    exigir_editavel(d)
+    if modelo.status != "aprovado":
+        raise TransicaoInvalida("Só modelos aprovados da biblioteca podem ser usados.")
+    v = versao_atual(d)
+    texto = biblioteca.preencher(modelo.texto, contexto_biblioteca(sessao, d))
+    t = next((t for t in v.textos if t.secao == modelo.secao), None)
+    if t is None:
+        t = TextoSecao(secao=modelo.secao, texto=texto)
+        v.textos.append(t)
+    t.texto, t.origem, t.status, t.aprovado_por, t.aprovado_em = texto, "biblioteca", "sugerido", None, None
+    return t

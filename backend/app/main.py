@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 import app.core.auditoria  # noqa: F401  (registra o histórico automático)
+from app.api.biblioteca import rotas as biblioteca_rotas
 from app.api.demonstrativos import rotas as demonstrativos
 from app.api.rotas import api, auth
 from app.config import config
@@ -16,7 +17,7 @@ from app.db import SessaoLocal
 from app.excel.mapa import carregar_mapa
 from app.models import Usuario
 
-VERSAO = "0.4.0"
+VERSAO = "0.5.0"
 
 
 def garantir_admin():
@@ -30,9 +31,19 @@ def garantir_admin():
             s.commit()
 
 
+def garantir_biblioteca():
+    """Na primeira subida: importa a tabela CNAE 2.3 e os modelos iniciais (como rascunho)."""
+    from app import biblioteca, cnae
+    with SessaoLocal() as s:
+        cnae.garantir_tabela(s)
+        if biblioteca.carregar_iniciais(s):
+            s.commit()
+
+
 @asynccontextmanager
 async def ciclo(_app: FastAPI):
     garantir_admin()
+    garantir_biblioteca()
     yield
 
 
@@ -40,6 +51,7 @@ app = FastAPI(title="Sistema Inteligente de Demonstrativo de Receitas Projetadas
 app.include_router(auth)
 app.include_router(api)
 app.include_router(demonstrativos)
+app.include_router(biblioteca_rotas)
 
 
 @app.get("/saude", tags=["sistema"])

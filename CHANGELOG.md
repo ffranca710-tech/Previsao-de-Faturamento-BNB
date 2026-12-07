@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.5.0 · 07/12/2026 · Etapa 5
+- Tabela CNAE-Subclasses 2.3 (1.332 subclasses) com hierarquia, importação idempotente,
+  conferência de SHA-256 e origem documentada (duas transcrições independentes, 100% de concordância).
+- Busca de CNAE por código ou palavras; CNAE inexistente é recusado em empresa, demonstrativo e sazonalidade.
+- Biblioteca de modelos por seção e nível da CNAE (subclasse, classe, divisão, geral), com versões,
+  aprovação por admin/revisor, arquivamento e histórico; 15 modelos iniciais em rascunho.
+- Modelos usam só dados do cadastro e lacunas [preencher: ...]; texto com lacuna não pode ser aprovado.
+- Telas: campo de CNAE com busca, modelos sugeridos em cada seção de texto e tela Biblioteca.
+- Migração 0002 testada em SQLite e PostgreSQL 16.
+
 ## 0.4.0 · 07/12/2026 · Etapa 4
 - Projetor de 12 meses: métodos uniforme, rampa, crescimento composto, sazonal e manual,
   todos por pesos, com o mês 12 fechando o total ao centavo.

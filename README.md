@@ -15,8 +15,8 @@ Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento
 | 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
 | 4 | Projetor de 12 meses | Concluída |
-| 5 | Biblioteca CNAE | Próxima |
-| 6 | Textos com IA, com aprovação | |
+| 5 | Biblioteca CNAE | Concluída |
+| 6 | Textos com IA, com aprovação | Próxima |
 | 7 | Integração e entrega | |
 
 ## Como rodar
@@ -96,8 +96,30 @@ pelo usuário". Aplicar só é possível em rascunho e entra no histórico de al
 (1,00 = mês médio) e a **fonte** dos números, e só pode ser usado depois de aprovado por um
 admin ou revisor. Alterar um perfil desfaz a aprovação.
 
-API: `POST /calculo/projetar` (simula, sem gravar), `POST /demonstrativos/{id}/projecao` (aplica),
+API do projetor: `POST /calculo/projetar` (simula, sem gravar), `POST /demonstrativos/{id}/projecao` (aplica),
 `GET /demonstrativos/{id}/projecao` (consulta), `GET/POST/PUT /sazonalidades`, `POST /sazonalidades/{id}/aprovar`.
+
+## Biblioteca de justificativas por CNAE (Etapa 5)
+
+**Tabela oficial:** as 1.332 subclasses da CNAE 2.3 são importadas na primeira subida da API,
+com conferência de SHA-256 e da hierarquia. Origem e conferências: `backend/dados/cnae/FONTE.md`.
+O CNAE da empresa, do demonstrativo e dos perfis de sazonalidade só é aceito se existir na tabela.
+A busca aceita código (`4781`, `8690-9/01`) ou palavras do dia a dia (`salão de beleza`, `loja de roupas`).
+
+**Modelos de texto:** cada modelo vale para uma seção do demonstrativo e para um nível da CNAE:
+subclasse, classe, divisão ou todas as atividades. No demonstrativo aparecem só os **aprovados**,
+do mais específico ao mais geral. Para não inventar informação, um modelo só usa:
+- campos do cadastro: `{{empresa}}`, `{{municipio_uf}}`, `{{atividade}}`, `{{cnae}}`, `{{cnae_descricao}}`;
+- lacunas `[preencher: ...]` para fatos do cliente. Texto com lacuna **não pode ser aprovado** e
+  vira pendência que bloqueia a aprovação do demonstrativo.
+
+Alterar um modelo cria nova versão em rascunho (a anterior fica no histórico). Aprovar e arquivar
+é papel de admin ou revisor. O sistema vem com 15 modelos iniciais (5 gerais e 10 para as divisões
+01, 47, 56, 86 e 96), carregados como rascunho para revisão antes do uso.
+
+API: `GET /cnae?q=`, `GET /cnae/{codigo}`, `GET /cnae/tabela`, `GET/POST/PUT /modelos`,
+`POST /modelos/{id}/aprovar|arquivar`, `GET /demonstrativos/{id}/modelos?secao=`,
+`POST /demonstrativos/{id}/textos/{secao}/usar-modelo/{modelo}`.
 
 ## Fidelidade ao modelo do BNB
 

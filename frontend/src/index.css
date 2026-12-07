@@ -45,4 +45,18 @@ table.comparacao td { position: relative; }
 .barra { position: absolute; left: 4px; bottom: 3px; height: 4px; background: rgba(153, 51, 102, .55); border-radius: 2px; pointer-events: none; max-width: calc(100% - 8px); }
 .aplicada { margin-top: 12px; }
 .fatores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+/* CNAE e biblioteca */
+.campo-cnae { position: relative; margin-bottom: 10px; }
+.campo-cnae label { margin-bottom: 4px; }
+.opcoes-cnae { position: absolute; z-index: 5; left: 0; right: 0; max-height: 320px; overflow: auto; margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.opcoes-cnae li { padding: 6px 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 14px; }
+.opcoes-cnae li:hover { background: #faf3f7; }
+.cnae-escolhido { margin: 0; font-size: 14px; }
+button.link.remover, button.link.biblioteca { color: var(--bnb); text-decoration: underline; margin-left: 8px; font-size: 14px; }
+button.link.biblioteca { margin: 4px 0 0; }
+.modelos { border-left: 3px solid var(--bnb); padding: 4px 0 4px 12px; margin-top: 8px; }
+.modelo { background: #faf7f9; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; }
+.previa-texto { white-space: pre-wrap; font-size: 14px; margin: 6px 0; }
+.lacunas { font-size: 14px; margin: 4px 0; }
+button.mini { padding: 2px 8px; font-size: 13px; }
 @media (max-width: 800px) { .duas { grid-template-columns: 1fr; } }
