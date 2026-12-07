@@ -1,0 +1,71 @@
+# Sistema Inteligente de Demonstrativo de Receitas Projetadas
+
+Gera o "Demonstrativo de Receitas Projetadas para Empresas em Implantação" no modelo
+oficial do Banco do Nordeste (versão 02/08/2021), com cálculos auditáveis, histórico de
+alterações e exportação Excel e PDF.
+
+Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento completo).
+
+## Situação
+
+| Etapa | Conteúdo | Situação |
+| --- | --- | --- |
+| 0 | Fundação: API, banco com migrações, login, papéis, histórico de alterações | Concluída |
+| 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores | Concluída |
+| 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção) | Próxima |
+| 3 | Gerador do Demonstrativo (telas e API) | |
+| 4 | Projetor de 12 meses | |
+| 5 | Biblioteca CNAE | |
+| 6 | Textos com IA, com aprovação | |
+| 7 | Integração e entrega | |
+
+## Como rodar
+
+### Com Docker (recomendado)
+
+```bash
+cp .env.exemplo .env      # edite as senhas e o segredo
+docker compose up --build
+# API em http://127.0.0.1:8000  ·  documentação interativa em http://127.0.0.1:8000/docs
+```
+
+### Sem Docker (desenvolvimento)
+
+Requer Python 3.12+ e LibreOffice (`soffice` no PATH).
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+alembic upgrade head                 # cria o banco SQLite local drp.db
+DRP_ADMIN_EMAIL=voce@exemplo.com.br DRP_ADMIN_SENHA=senha-com-10+ uvicorn app.main:app --reload
+```
+
+## Testes
+
+```bash
+cd backend
+python -m pytest -q
+# Inclui a comparação com a planilha original do BNB (que tem dados de cliente e fica fora do repositório):
+ORIGINAL_BNB_XLS=/caminho/demonstrativo_de_receitas_projetadas.xls python -m pytest -q
+# Mesmos testes da API no PostgreSQL:
+DRP_TESTE_DATABASE_URL=postgresql+psycopg://usuario@host/banco_teste python -m pytest -q tests/test_api.py
+```
+
+## Fidelidade ao modelo do BNB
+
+- `backend/modelos_bnb/modelo_bnb_2021-08-02.xlsx` é o modelo mestre, gerado por
+  `python -m scripts.preparar_modelo original.xls`. O SHA-256 fica ao lado.
+- `backend/app/excel/mapa_celulas_2021-08-02.json` liga cada campo do sistema à sua célula e
+  documenta as correções aplicadas e o que foi removido na conversão.
+- `assinatura_original_2021-08-02.json` guarda estilos, fórmulas, mesclagens, dimensões e
+  impressão do original, sem dados de cliente. O teste `test_modelo_mestre.py` exige que o
+  modelo mestre seja idêntico a ela, exceto pelas 3 correções aprovadas.
+- Todo cálculo passa por `app/calculo/motor.py` (Decimal, arredondamento meio para cima) e é
+  conferido contra o LibreOffice recalculando o arquivo (`test_recalculo.py`).
+
+## Segurança
+
+- Senhas com Argon2, sessão JWT de 60 minutos, papéis `admin`, `contador`, `revisor`.
+- Histórico de alterações somente inserção, sem senhas, com usuário, data/hora e motivo.
+- CPF e CNPJ são dados pessoais (LGPD): planilhas preenchidas nunca entram no repositório.
+- A API escuta só em 127.0.0.1 no Docker Compose.

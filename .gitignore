@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+*.db
+.pytest_cache/
+# Planilhas preenchidas com dados de clientes nunca entram no repositório
+*.xls
+!backend/modelos_bnb/*.xlsx
+saidas/

@@ -1,0 +1,13 @@
+# Versões testadas em 07/12/2026
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.10
+alembic==1.20.1
+psycopg[binary]>=3.2,<4
+pydantic-settings==2.16.4
+email-validator>=2.2,<3
+argon2-cffi==25.1.0
+pyjwt==2.15.0
+python-multipart==0.0.32
+openpyxl==3.1.5
+msoffcrypto-tool==6.1.0

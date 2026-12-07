@@ -1,0 +1,26 @@
+services:
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: drp
+      POSTGRES_USER: drp
+      POSTGRES_PASSWORD: ${DRP_SENHA_BANCO:?defina DRP_SENHA_BANCO no arquivo .env}
+    volumes: [dados_banco:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drp"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      banco: {condition: service_healthy}
+    environment:
+      DRP_DATABASE_URL: postgresql+psycopg://drp:${DRP_SENHA_BANCO}@banco:5432/drp
+      DRP_JWT_SEGREDO: ${DRP_JWT_SEGREDO:?defina DRP_JWT_SEGREDO no arquivo .env}
+      DRP_ADMIN_EMAIL: ${DRP_ADMIN_EMAIL:-}
+      DRP_ADMIN_SENHA: ${DRP_ADMIN_SENHA:-}
+    ports: ["127.0.0.1:8000:8000"]
+
+volumes:
+  dados_banco:

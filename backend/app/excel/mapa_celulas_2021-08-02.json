@@ -1,0 +1,206 @@
+{
+  "modelo": "BNB - Demonstrativo de Receitas Projetadas para Empresas em Implantação",
+  "versao_modelo": "02/08/2021",
+  "arquivo_modelo": "modelo_bnb_2021-08-02.xlsx",
+  "aba": "Demonstrativo de Receitas",
+  "area_impressao": "C2:N91",
+  "campos": {
+    "tipo_original": {
+      "celula": "F7",
+      "tipo": "marcador",
+      "descricao": "Marcar X quando o demonstrativo for Original"
+    },
+    "tipo_retificadora": {
+      "celula": "H7",
+      "tipo": "marcador",
+      "descricao": "Marcar X quando o demonstrativo for Retificadora"
+    },
+    "cliente_nome": {
+      "celula": "D11",
+      "tipo": "texto",
+      "mesclagem": "D11:I11"
+    },
+    "cliente_documento": {
+      "celula": "D12",
+      "tipo": "cnpj_ou_cpf",
+      "mesclagem": "D12:I12"
+    },
+    "data_demonstrativo": {
+      "celula": "K11",
+      "tipo": "data",
+      "mesclagem": "K11:N11"
+    },
+    "municipio_uf": {
+      "celula": "K12",
+      "tipo": "texto",
+      "mesclagem": "K12:N12",
+      "formato": "MUNICÍPIO - UF"
+    },
+    "atividade": {
+      "celula": "D13",
+      "tipo": "texto",
+      "mesclagem": "D13:N13"
+    },
+    "profissional": {
+      "celula": "H14",
+      "tipo": "texto",
+      "mesclagem": "H14:N14",
+      "formato": "NOME - CONSELHO/UF NÚMERO"
+    },
+    "comentario_receita": {
+      "celula": "J39",
+      "tipo": "texto_longo",
+      "mesclagem": "J39:N45",
+      "linhas_visuais": 7
+    },
+    "canais_venda": {
+      "celula": "C58",
+      "tipo": "texto_longo",
+      "mesclagem": "C58:N60",
+      "linhas_visuais": 3
+    },
+    "clientes": {
+      "celula": "C62",
+      "tipo": "texto_longo",
+      "mesclagem": "C62:N64",
+      "linhas_visuais": 3
+    },
+    "experiencia": {
+      "celula": "C66",
+      "tipo": "texto_longo",
+      "mesclagem": "C66:N68",
+      "linhas_visuais": 3
+    },
+    "origem_recursos": {
+      "celula": "C70",
+      "tipo": "texto_longo",
+      "mesclagem": "C70:N72",
+      "linhas_visuais": 3
+    }
+  },
+  "listas": {
+    "representantes": {
+      "maximo": 5,
+      "linhas": [
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "colunas": {
+        "nome": {
+          "coluna": "D",
+          "tipo": "texto",
+          "mesclagem": "D{linha}:J{linha}"
+        },
+        "cpf": {
+          "coluna": "L",
+          "tipo": "cpf",
+          "mesclagem": "L{linha}:N{linha}"
+        }
+      }
+    },
+    "itens": {
+      "maximo": 6,
+      "linhas": [
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "colunas": {
+        "nome": {
+          "coluna": "D",
+          "tipo": "texto",
+          "mesclagem": "D{linha}:I{linha}"
+        },
+        "quantidade_ano": {
+          "coluna": "J",
+          "tipo": "decimal"
+        },
+        "valor_unitario": {
+          "coluna": "K",
+          "tipo": "moeda",
+          "mesclagem": "K{linha}:L{linha}"
+        }
+      },
+      "calculadas": {
+        "valor_total": {
+          "coluna": "M",
+          "formula": "=IF(AND(J{linha}=\"\",K{linha}=\"\"),\"\",J{linha}*K{linha})"
+        }
+      }
+    },
+    "receitas_mensais": {
+      "maximo": 12,
+      "celulas": [
+        "D39",
+        "D40",
+        "D41",
+        "D42",
+        "D43",
+        "D44",
+        "H39",
+        "H40",
+        "H41",
+        "H42",
+        "H43",
+        "H44"
+      ],
+      "tipo": "moeda"
+    }
+  },
+  "formulas_esperadas": {
+    "D45": "=SUM(D39:D44)+SUM(H39:H44)",
+    "G76": "=IF(K12=\"\",\"\",K12&\",\")",
+    "J76": "=IF(K11=\"\",\"\",K11)",
+    "D90": "=IF(H14=\"\",\"\",\"Profissional Habilitado - Conselho: \"&H14)"
+  },
+  "visibilidade_impressao": {
+    "coluna_indicador": "B",
+    "faixa_avaliada": [
+      15,
+      90
+    ],
+    "sempre_ocultas": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53
+    ],
+    "origem": "Macro VBA Módulo1.Impr_Dem do modelo original"
+  },
+  "correcoes_aplicadas": [
+    {
+      "celula": "B20",
+      "original": null,
+      "corrigido": "=IF(OR(D20<>\"\",L20<>\"\"),1,0)",
+      "motivo": "No original B20 estava vazia, então a linha do 4º representante nunca era impressa. A célula recebe o mesmo estilo de B19, como as demais da coluna B.",
+      "estilo_de": "B19"
+    },
+    {
+      "celula": "B83",
+      "original": "=B86",
+      "corrigido": "=B84",
+      "motivo": "O espaço de assinatura do 3º representante dependia do 4º."
+    },
+    {
+      "celula": "B85",
+      "original": "=B88",
+      "corrigido": "=B86",
+      "motivo": "O espaço de assinatura do 4º representante dependia do 5º."
+    }
+  ],
+  "removidos_na_conversao": [
+    "Projeto VBA (macros Limpar_Campos, Impr_Dem, Impr_Dem_branco): substituído pelo sistema.",
+    "Botões 'Imprimir', 'Limpar Campos' e 'Imprimir (em branco)' na linha 1, fora da área de impressão.",
+    "Nome definido CmbAgencia, vínculo externo órfão para [1]Senha!$C$5, sem uso em fórmulas."
+  ]
+}
