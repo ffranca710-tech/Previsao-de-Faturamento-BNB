@@ -13,6 +13,9 @@ class Config(BaseSettings):
     admin_email: str | None = None
     admin_senha: str | None = None
     pasta_documentos: str = "./documentos"
+    # IA (Etapa 6). A chave é lida pelo SDK da variável ANTHROPIC_API_KEY; sem ela a geração fica desligada.
+    ia_modelo: str = "claude-opus-5-5"
+    ia_esforco: str = "medium"
     pasta_frontend: str = str(Path(__file__).resolve().parents[2] / "frontend" / "dist")
 
 

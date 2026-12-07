@@ -16,8 +16,8 @@ Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
 | 4 | Projetor de 12 meses | Concluída |
 | 5 | Biblioteca CNAE | Concluída |
-| 6 | Textos com IA, com aprovação | Próxima |
-| 7 | Integração e entrega | |
+| 6 | Textos com IA, com aprovação | Concluída |
+| 7 | Integração e entrega | Próxima |
 
 ## Como rodar
 
@@ -120,6 +120,27 @@ Alterar um modelo cria nova versão em rascunho (a anterior fica no histórico).
 API: `GET /cnae?q=`, `GET /cnae/{codigo}`, `GET /cnae/tabela`, `GET/POST/PUT /modelos`,
 `POST /modelos/{id}/aprovar|arquivar`, `GET /demonstrativos/{id}/modelos?secao=`,
 `POST /demonstrativos/{id}/textos/{secao}/usar-modelo/{modelo}`.
+
+## Textos com IA (Etapa 6)
+
+Em cada seção de texto, **Gerar rascunho com IA** pede à API Claude (modelo `claude-opus-5-5`,
+configurável em `DRP_IA_MODELO`) um rascunho a partir dos dados do demonstrativo. Regras:
+
+- **Só rascunho:** o texto entra como "Sugerido", com origem "IA", e precisa ser revisado e aprovado.
+- **Sem dados pessoais:** o envio é montado com uma lista fechada de campos (atividade, CNAE,
+  município-UF, produtos, totais, receitas mensais, projeção, texto atual da seção e até 2 modelos
+  aprovados da biblioteca). Razão social, CNPJ/CPF e representantes **não** são enviados, e textos
+  livres passam por um filtro que remove documentos, e-mails e telefones. A resposta passa pelo mesmo filtro.
+- **Sem fatos inventados:** a instrução manda usar só o pacote e deixar `[preencher: ...]` no que faltar.
+  A resposta é estruturada (texto, fatos usados, lacunas) e a tela mostra o que a IA usou.
+- **Auditoria:** cada geração grava em `uso_ia` o pacote exato enviado, a resposta, o modelo, os
+  tokens e o usuário; a tela mostra esse registro. Recusas e erros da API não gravam nada.
+- **Ligar:** defina `ANTHROPIC_API_KEY` no `.env` (chave criada em console.anthropic.com). Sem a chave,
+  o botão não aparece e a API responde 503. `DRP_IA_SIMULADA=1` liga um simulador local, sem internet,
+  usado só no teste de tela (o texto sai marcado "(SIMULAÇÃO)").
+
+API: `GET /ia/status`, `POST /demonstrativos/{id}/textos/{secao}/gerar-ia` (corpo opcional
+`{"instrucoes": "..."}`), `GET /demonstrativos/{id}/uso-ia`.
 
 ## Fidelidade ao modelo do BNB
 

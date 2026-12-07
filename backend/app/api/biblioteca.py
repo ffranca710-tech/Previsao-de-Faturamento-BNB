@@ -186,3 +186,62 @@ def usar_modelo(demonstrativo_id: int, secao: str, mid: int, sessao: SessaoDep, 
     _transicao(lambda: servico.usar_modelo(sessao, d, m))
     sessao.commit()
     return _saida(sessao, d)
+
+
+# ---------------------------------------------------------------- textos com IA (Etapa 6)
+
+class GerarIAEntrada(BaseModel):
+    instrucoes: str | None = Field(default=None, max_length=1000,
+                                   description="Orientação opcional (ex.: 'destacar a sazonalidade do verão')")
+
+
+class GerarIASaida(BaseModel):
+    demonstrativo: DemonstrativoSaida
+    fatos_usados: list[str]
+    lacunas: list[str]
+    modelo: str
+
+
+class UsoIASaida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    secao: str
+    modelo: str
+    tokens: int | None
+    usuario_id: int | None
+    data_hora: datetime
+    prompt_resumo: str
+    resposta: str
+
+
+@rotas.get("/ia/status")
+def status_ia(_: UsuarioDep):
+    from app import ia
+    from app.config import config
+    return {"habilitada": ia.habilitada(), "modelo": config().ia_modelo}
+
+
+@rotas.post("/demonstrativos/{demonstrativo_id}/textos/{secao}/gerar-ia", response_model=GerarIASaida)
+def gerar_ia(demonstrativo_id: int, secao: str, dados: GerarIAEntrada, sessao: SessaoDep, u: EditorDep):
+    """Gera um RASCUNHO com IA. Sem dados pessoais no envio; fatos ausentes viram lacunas."""
+    from app import ia
+    d = _obter(sessao, demonstrativo_id)
+    if secao not in SECOES:
+        raise HTTPException(422, f"Seção desconhecida: {secao}")
+    definir_contexto(sessao, u.id, f"Rascunho gerado por IA ({secao})")
+    try:
+        r = _transicao(lambda: servico.gerar_texto_ia(sessao, d, secao, dados.instrucoes, u.id))
+    except ia.IAIndisponivel as e:
+        raise HTTPException(503, str(e))
+    except ia.IARecusou as e:
+        raise HTTPException(422, str(e))
+    sessao.commit()
+    return GerarIASaida(demonstrativo=_saida(sessao, d), fatos_usados=r.fatos_usados, lacunas=r.lacunas, modelo=r.modelo)
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/uso-ia", response_model=list[UsoIASaida])
+def historico_ia(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
+    from app.models import UsoIA
+    d = _obter(sessao, demonstrativo_id)
+    ids = [v.id for v in d.versoes]
+    return sessao.scalars(select(UsoIA).where(UsoIA.versao_id.in_(ids)).order_by(UsoIA.id.desc())).all()

@@ -274,3 +274,45 @@ def usar_modelo(sessao: Session, d: Demonstrativo, modelo) -> TextoSecao:
         v.textos.append(t)
     t.texto, t.origem, t.status, t.aprovado_por, t.aprovado_em = texto, "biblioteca", "sugerido", None, None
     return t
+
+
+def dados_para_ia(sessao: Session, d: Demonstrativo) -> dict:
+    """Só dados do negócio. Razão social, CNPJ/CPF e representantes ficam de fora."""
+    v = versao_atual(d)
+    ctx = contexto_biblioteca(sessao, d)
+    cenario = v.cenarios[0] if v.cenarios else None
+    f = lambda x: format(x, "f") if x is not None else None  # noqa: E731
+    return {
+        "tipo": v.tipo, "atividade": v.atividade or "", "cnae": ctx["cnae"] or None,
+        "cnae_descricao": ctx["cnae_descricao"] or None, "municipio_uf": d.empresa.municipio_uf,
+        "itens": [{"nome": i.nome, "quantidade_ano": f(i.quantidade_ano), "valor_unitario": f(i.valor_unitario),
+                   "valor_total": f(i.valor_total)} for i in v.itens],
+        "total_produtos": f(v.total_produtos), "total_meses": f(v.total_meses),
+        "receitas_mensais": [f(r.receita_prevista) for r in sorted(v.receitas, key=lambda r: r.mes)],
+        "projecao": {"metodo": cenario.metodo, "descricao": cenario.parametros.get("descricao")} if cenario else None,
+        "motivo_diferenca": v.motivo_diferenca,
+    }
+
+
+def gerar_texto_ia(sessao: Session, d: Demonstrativo, secao: str, instrucoes: str | None, usuario_id: int):
+    """Gera RASCUNHO com IA para uma seção e registra o uso (pacote enviado e resposta)."""
+    from app import biblioteca, ia
+    from app.models import UsoIA
+    exigir_editavel(d)
+    if secao not in SECOES:
+        raise ValueError(f"Seção desconhecida: {secao}")
+    v = versao_atual(d)
+    dados = dados_para_ia(sessao, d)
+    ctx = {**contexto_biblioteca(sessao, d), "empresa": "a empresa"}
+    modelos = [biblioteca.preencher(m.texto, ctx) for m in biblioteca.aplicaveis(sessao, dados["cnae"], secao)[:2]]
+    atual = next((t for t in v.textos if t.secao == secao), None)
+    pacote = ia.montar_pacote(secao, dados, atual.texto if atual else "", modelos, instrucoes)
+    r = ia.gerar(pacote)
+    if atual is None:
+        atual = TextoSecao(secao=secao, texto=r.texto)
+        v.textos.append(atual)
+    atual.texto, atual.origem, atual.status, atual.aprovado_por, atual.aprovado_em = r.texto, "ia", "sugerido", None, None
+    uso = UsoIA(versao_id=v.id, secao=secao, modelo=r.modelo, usuario_id=usuario_id, tokens=r.tokens,
+                prompt_resumo=json.dumps(pacote, ensure_ascii=False), resposta=r.resposta_bruta)
+    sessao.add(uso)
+    return r

@@ -20,6 +20,9 @@ services:
       DRP_JWT_SEGREDO: ${DRP_JWT_SEGREDO:?defina DRP_JWT_SEGREDO no arquivo .env}
       DRP_ADMIN_EMAIL: ${DRP_ADMIN_EMAIL:-}
       DRP_ADMIN_SENHA: ${DRP_ADMIN_SENHA:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DRP_IA_MODELO: ${DRP_IA_MODELO:-claude-opus-5-5}
+      DRP_IA_ESFORCO: ${DRP_IA_ESFORCO:-medium}
     volumes: [documentos:/dados/documentos]
     ports: ["127.0.0.1:8000:8000"]
 

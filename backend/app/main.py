@@ -17,7 +17,7 @@ from app.db import SessaoLocal
 from app.excel.mapa import carregar_mapa
 from app.models import Usuario
 
-VERSAO = "0.5.0"
+VERSAO = "0.6.0"
 
 
 def garantir_admin():

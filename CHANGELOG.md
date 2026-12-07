@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.6.0 · 07/12/2026 · Etapa 6
+- Rascunhos de texto por IA (API Claude, claude-opus-5-5, saída estruturada e fallback em caso de recusa).
+- Envio com lista fechada de campos do negócio; razão social, CNPJ/CPF e representantes nunca saem;
+  filtro de documentos, e-mails e telefones na ida e na volta.
+- Fatos ausentes viram lacunas [preencher: ...], que bloqueiam a aprovação; a tela mostra fatos usados e lacunas.
+- Registro de uso da IA (pacote enviado, resposta, modelo, tokens, usuário) visível na tela.
+- IA desligada sem ANTHROPIC_API_KEY; simulador local (DRP_IA_SIMULADA=1) só para testes.
+
 ## 0.5.0 · 07/12/2026 · Etapa 5
 - Tabela CNAE-Subclasses 2.3 (1.332 subclasses) com hierarquia, importação idempotente,
   conferência de SHA-256 e origem documentada (duas transcrições independentes, 100% de concordância).

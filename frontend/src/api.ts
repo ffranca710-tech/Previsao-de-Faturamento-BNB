@@ -40,6 +40,8 @@ export type Modelo = {
   autor_id: number | null; aprovado_por: number | null; aprovado_em: string | null; lacunas: number
 }
 export type Sugestao = { modelo: Modelo; texto_preenchido: string; lacunas: string[] }
+export type GeracaoIA = { demonstrativo: Demonstrativo; fatos_usados: string[]; lacunas: string[]; modelo: string }
+export type UsoIA = { id: number; secao: string; modelo: string; tokens: number | null; data_hora: string; prompt_resumo: string; resposta: string }
 export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
 
 const CHAVE = 'drp_token'
@@ -116,5 +118,9 @@ export const api = {
   sugestoes: (id: number, secao: string) => json<Sugestao[]>('GET', `/demonstrativos/${id}/modelos?secao=${secao}`),
   usarModelo: (id: number, secao: string, mid: number) =>
     json<Demonstrativo>('POST', `/demonstrativos/${id}/textos/${secao}/usar-modelo/${mid}`),
+  statusIA: () => json<{ habilitada: boolean; modelo: string }>('GET', '/ia/status'),
+  gerarIA: (id: number, secao: string, instrucoes: string) =>
+    json<GeracaoIA>('POST', `/demonstrativos/${id}/textos/${secao}/gerar-ia`, { instrucoes: instrucoes || null }),
+  usoIA: (id: number) => json<UsoIA[]>('GET', `/demonstrativos/${id}/uso-ia`),
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
 }

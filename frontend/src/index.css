@@ -53,10 +53,14 @@ table.comparacao td { position: relative; }
 .opcoes-cnae li:hover { background: #faf3f7; }
 .cnae-escolhido { margin: 0; font-size: 14px; }
 button.link.remover, button.link.biblioteca { color: var(--bnb); text-decoration: underline; margin-left: 8px; font-size: 14px; }
-button.link.biblioteca { margin: 4px 0 0; }
+button.link.biblioteca { margin: 4px 20px 0 0; }
 .modelos { border-left: 3px solid var(--bnb); padding: 4px 0 4px 12px; margin-top: 8px; }
 .modelo { background: #faf7f9; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; }
 .previa-texto { white-space: pre-wrap; font-size: 14px; margin: 6px 0; }
 .lacunas { font-size: 14px; margin: 4px 0; }
 button.mini { padding: 2px 8px; font-size: 13px; }
+/* IA */
+.painel-ia { border-left: 3px solid #4a6fa5; padding: 4px 0 4px 12px; margin-top: 8px; }
+.detalhe-ia { margin-top: 6px; font-size: 14px; }
+pre.pacote { white-space: pre-wrap; max-height: 240px; overflow: auto; font-size: 12px; background: #f6f6f6; padding: 6px; }
 @media (max-width: 800px) { .duas { grid-template-columns: 1fr; } }

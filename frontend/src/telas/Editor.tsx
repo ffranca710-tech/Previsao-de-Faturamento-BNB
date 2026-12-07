@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Demonstrativo, type Profissional, type Sugestao } from '../api'
+import { api, type Demonstrativo, type GeracaoIA, type Profissional, type Sugestao, type UsoIA } from '../api'
 import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS } from '../formato'
 import CampoCnae from './CampoCnae'
 import Projetor from './Projetor'
@@ -168,6 +168,22 @@ function Textos({ d, editavel, executar }: Props) {
   const [textos, setTextos] = useState<Record<string, string>>(doServidor)
   const anterior = useRef(doServidor())
   const [aberta, setAberta] = useState('')
+  const [ia, setIa] = useState<{ habilitada: boolean; modelo: string } | null>(null)
+  const [iaAberta, setIaAberta] = useState('')
+  const [instrucoes, setInstrucoes] = useState('')
+  const [gerando, setGerando] = useState('')
+  const [ultima, setUltima] = useState<Record<string, GeracaoIA>>({})
+  const [usos, setUsos] = useState<UsoIA[]>([])
+  useEffect(() => { api.statusIA().then(setIa).catch(() => setIa(null)) }, [])
+  useEffect(() => { api.usoIA(d.id).then(setUsos).catch(() => setUsos([])) }, [d])
+  async function gerar(secao: string) {
+    setGerando(secao)
+    const caixa: { r?: GeracaoIA } = {}
+    await executar(async () => { caixa.r = await api.gerarIA(d.id, secao, instrucoes); return caixa.r.demonstrativo },
+      'Rascunho gerado pela IA. Revise, complete as lacunas, salve e aprove.')
+    if (caixa.r) { setUltima({ ...ultima, [secao]: caixa.r }); setIaAberta(''); setInstrucoes('') }
+    setGerando('')
+  }
   useEffect(() => {
     // Atualiza só as seções que mudaram no servidor (ex.: modelo usado), sem perder o que está sendo digitado nas outras.
     const novo = doServidor()
@@ -197,6 +213,18 @@ function Textos({ d, editavel, executar }: Props) {
             {lacunas(textos[s.chave]).length > 0 && <p className="aviso lacunas">Complete com dados reais do cliente antes de aprovar: {lacunas(textos[s.chave]).join(' · ')}</p>}
             {editavel && <button type="button" className="link biblioteca" onClick={() => setAberta(aberta === s.chave ? '' : s.chave)}>
               {aberta === s.chave ? 'Fechar modelos' : 'Modelos da biblioteca'}</button>}
+            {editavel && ia?.habilitada && <button type="button" className="link biblioteca" onClick={() => setIaAberta(iaAberta === s.chave ? '' : s.chave)}>
+              {iaAberta === s.chave ? 'Fechar IA' : 'Gerar rascunho com IA'}</button>}
+            {iaAberta === s.chave && <div className="painel-ia">
+              <p className="suave">A IA recebe só dados do negócio (atividade, CNAE, município, produtos, receitas, projeção, texto atual e modelos aprovados).
+                Nome da empresa, CNPJ/CPF e representantes não são enviados. O que faltar volta como lacuna.</p>
+              <label>Orientação opcional<input value={instrucoes} maxLength={1000} onChange={(e) => setInstrucoes(e.target.value)}
+                placeholder="Ex.: destacar que o movimento cresce no fim do ano" /></label>
+              <button type="button" disabled={!!gerando} onClick={() => gerar(s.chave)}>{gerando === s.chave ? 'Gerando…' : 'Gerar rascunho'}</button>
+            </div>}
+            {ultima[s.chave] && t?.origem === 'ia' && <details className="detalhe-ia"><summary>O que a IA usou ({ultima[s.chave].modelo})</summary>
+              <p><strong>Fatos do demonstrativo usados:</strong> {ultima[s.chave].fatos_usados.join('; ') || 'nenhum'}</p>
+              <p><strong>Lacunas para completar:</strong> {ultima[s.chave].lacunas.join('; ') || 'nenhuma'}</p></details>}
             {aberta === s.chave && <Modelos d={d} secao={s.chave} usar={(mid) =>
               executar(() => api.usarModelo(d.id, s.chave, mid), 'Modelo aplicado. Complete as lacunas, salve e aprove.').then(() => setAberta(''))} />}
             <div className="linha entre">
@@ -208,6 +236,12 @@ function Textos({ d, editavel, executar }: Props) {
         )
       })}
       {editavel && <button onClick={() => executar(() => api.salvar(d.id, { textos }), 'Textos salvos. Aprove cada um.')}>Salvar textos</button>}
+      {ia && !ia.habilitada && <p className="suave">Geração por IA desligada neste servidor (defina ANTHROPIC_API_KEY para ligar).</p>}
+      {usos.length > 0 && <details className="detalhe-ia"><summary>Registro de uso da IA ({usos.length})</summary>
+        <table><thead><tr><th>Quando</th><th>Seção</th><th>Modelo</th><th className="num">Tokens</th><th>Enviado</th></tr></thead>
+          <tbody>{usos.map((u) => <tr key={u.id}><td>{new Date(u.data_hora).toLocaleString('pt-BR')}</td><td>{u.secao}</td><td>{u.modelo}</td>
+            <td className="num">{u.tokens ?? ''}</td><td><details><summary>ver dados</summary><pre className="pacote">{u.prompt_resumo}</pre></details></td></tr>)}</tbody></table>
+      </details>}
     </div>
   )
 }
