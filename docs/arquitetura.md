@@ -1,0 +1,82 @@
+# Arquitetura técnica
+
+Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 1.0.0.
+
+## Visão geral
+
+```
+Navegador (React)  --HTTPS/JSON-->  API FastAPI  -->  PostgreSQL 16
+                                       |-- openpyxl + LibreOffice (Excel/PDF a partir do modelo BNB)
+                                       |-- API Claude (rascunhos de texto, opcional)
+                                       '-- pasta de documentos emitidos (volume)
+```
+
+Um único contêiner serve as telas (em `/app`) e a API. Nenhum cálculo financeiro é feito no
+navegador: todo total exibido vem do servidor.
+
+## Módulos (backend/app)
+
+| Pasta | Módulo | Responsabilidade |
+| --- | --- | --- |
+| `demonstrativo/` | 1. Gerador do Demonstrativo | Ciclo rascunho → aprovado → emitido → retificadora; pendências; integração dos outros módulos |
+| `biblioteca/`, `cnae/` | 2. Biblioteca por CNAE | Tabela CNAE 2.3, busca, modelos de texto versionados e aprovados |
+| `calculo/` | 3. Projetor de 12 meses | Motor decimal (`motor.py`) e métodos de projeção com memória de cálculo (`projecao.py`) |
+| `excel/` | 4. Gerador Excel/PDF | Mapa de células, preenchimento do modelo mestre, regra de impressão da macro, dupla checagem, PDF |
+| `ia/` | Textos com IA | Pacote sem dados pessoais, chamada à API Claude, filtro de saída |
+| `validacao/` | Validações | CNPJ/CPF, regras do demonstrativo, capacidade das caixas de texto, lacunas |
+| `core/` | Base | Senhas (Argon2), JWT, limite de tentativas, histórico automático |
+| `api/` | Rotas HTTP | Cadastros, demonstrativos, projeção, biblioteca, IA, usuários |
+
+## Como os módulos se integram
+
+- **CNAE** da empresa ou do demonstrativo escolhe os modelos da biblioteca, os perfis de
+  sazonalidade do projetor e os dados enviados à IA.
+- **Projetor** grava receitas, cenário e memória de cálculo na versão; ajuste manual vira memória "informado pelo usuário".
+- **Textos** vêm de digitação, biblioteca ou IA (campo `origem`); todos precisam de aprovação, e
+  texto com lacuna `[preencher: ...]` não aprova.
+- **Pendências** (`validacao/demonstrativo.py`) juntam tudo: campos obrigatórios, totais
+  (diferença exige motivo), textos aprovados, lacunas, limites do modelo. Sem erro pendente, aprova;
+  aprovado grava o hash do conteúdo; emissão confere o hash e gera os arquivos com SHA-256.
+
+## Banco de dados
+
+Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE). Tabelas principais:
+
+- Cadastros: `usuario`, `profissional`, `empresa`, `representante`.
+- Demonstrativo: `demonstrativo`, `demonstrativo_versao`, `item_produto`, `receita_mensal`, `texto_secao`, `documento_gerado`.
+- Projetor: `cenario_projecao`, `memoria_calculo`, `sazonalidade_cnae`.
+- Biblioteca: `cnae_subclasse`, `modelo_justificativa`.
+- Auditoria: `historico_alteracao` (somente inserção, campo a campo, sem senha), `uso_ia`.
+- Modelo: `modelo_bnb`.
+
+Valores monetários: `NUMERIC(15,2)` e `Decimal` no Python (float é recusado). Arredondamento meio
+centavo para cima; o mês 12 fecha o total.
+
+## Fidelidade ao modelo do BNB
+
+Modelo mestre `.xlsx` convertido do original de 02/08/2021, mapa de células versionado em JSON e
+assinatura estrutural do original (estilos, mesclagens, larguras, alturas, impressão, proteção) sem
+dados de cliente. O gerador só escreve em células desbloqueadas, aplica a regra da macro `Impr_Dem`,
+recalcula no LibreOffice e compara com o motor (diverge, não emite). Teste visual: o PDF gerado é
+idêntico pixel a pixel ao original impresso pela mesma regra.
+
+## Segurança
+
+- Senhas Argon2 (mínimo 10 caracteres), sessão JWT (60 min); usuário desativado perde o acesso na hora.
+- Papéis: `admin` (tudo), `contador` (preenche e emite), `revisor` (aprova, não edita).
+  Sazonalidade e modelos da biblioteca só são aprovados por admin ou revisor.
+- 5 senhas erradas em 15 minutos bloqueiam o login daquele e-mail/IP por 15 minutos.
+- A API recusa subir com o segredo JWT de exemplo fora do SQLite de desenvolvimento.
+- Cabeçalhos: `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, `no-store` nas rotas com dados.
+- Porta publicada só em `127.0.0.1`; para acesso em rede, ponha um proxy HTTPS (Caddy, Nginx) na frente.
+- IA: lista fechada de campos, sem razão social/CNPJ/CPF/representantes, filtro na ida e na volta, registro do pacote.
+- Planilhas com dados de clientes ficam fora do repositório (`.gitignore`).
+
+## Testes
+
+| Tipo | Onde | O que cobre |
+| --- | --- | --- |
+| Unidade e API | `backend/tests` (pytest) | Motor, projeção, validações, gerador, ciclo completo, biblioteca, IA (cliente falso), segurança |
+| Fidelidade | `test_conversao_original.py`, `test_fidelidade_visual.py` | Comparação com a planilha original (exige `ORIGINAL_BNB_XLS`) |
+| PostgreSQL | `DRP_TESTE_DATABASE_URL=...` | Os mesmos testes de API no PostgreSQL |
+| Ponta a ponta | `frontend/e2e` (Playwright) | Do cadastro ao PDF emitido, biblioteca, projetor, IA simulada, histórico, usuários |

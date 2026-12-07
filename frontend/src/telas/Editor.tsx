@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Demonstrativo, type GeracaoIA, type Profissional, type Sugestao, type UsoIA } from '../api'
+import { api, type Demonstrativo, type GeracaoIA, type Historico, type Profissional, type Sugestao, type UsoIA } from '../api'
 import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS } from '../formato'
 import CampoCnae from './CampoCnae'
 import Projetor from './Projetor'
@@ -296,6 +296,7 @@ function Revisao({ d, executar }: Props) {
           </tbody></table>
       </>}
       {previa && <iframe className="previa" src={previa} title="Prévia do demonstrativo" />}
+      <HistoricoDemonstrativo id={d.id} key={`${d.id}-${d.versao_atual}-${d.status}`} />
     </div>
   )
 }
@@ -318,5 +319,28 @@ function Modelos({ d, secao, usar }: { d: Demonstrativo; secao: string; usar: (m
             <button type="button" className="secundario" onClick={() => usar(s.modelo.id)}>Usar este modelo</button></div>
         </div>))}
     </div>
+  )
+}
+
+const ENTIDADES: Record<string, string> = {
+  demonstrativo: 'Demonstrativo', demonstrativo_versao: 'Versão', item_produto: 'Produto/serviço', receita_mensal: 'Receita do mês',
+  texto_secao: 'Texto', cenario_projecao: 'Projeção', documento_gerado: 'Documento emitido',
+}
+const ACOES: Record<string, string> = { criar: 'incluiu', alterar: 'alterou', excluir: 'removeu' }
+
+function HistoricoDemonstrativo({ id }: { id: number }) {
+  const [linhas, setLinhas] = useState<Historico[] | null>(null)
+  return (
+    <details className="historico" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !linhas) api.historico(id).then(setLinhas).catch(() => setLinhas([])) }}>
+      <summary>Histórico de alterações</summary>
+      {!linhas ? <p className="suave">Carregando…</p> : (
+        <table>
+          <thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Antes</th><th>Depois</th><th>Motivo</th></tr></thead>
+          <tbody>{linhas.map((h, i) => (
+            <tr key={i}><td>{new Date(h.data_hora).toLocaleString('pt-BR')}</td><td>{h.usuario ?? ''}</td>
+              <td>{ACOES[h.acao] ?? h.acao} {ENTIDADES[h.entidade] ?? h.entidade} #{h.entidade_id} · {h.campo}</td>
+              <td className="valor">{h.valor_anterior ?? ''}</td><td className="valor">{h.valor_novo ?? ''}</td><td>{h.motivo ?? ''}</td></tr>))}</tbody>
+        </table>)}
+    </details>
   )
 }

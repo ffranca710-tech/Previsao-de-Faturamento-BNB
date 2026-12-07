@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -12,7 +13,7 @@ from app.api.schemas import (EmpresaEntrada, EmpresaSaida, HistoricoSaida, Profi
                              ProfissionalSaida, Token, UsuarioCriar, UsuarioSaida)
 from app import cnae
 from app.core.auditoria import definir_contexto
-from app.core.seguranca import conferir_senha, criar_token, gerar_hash
+from app.core.seguranca import conferir_senha, criar_token, gerar_hash, tentativas
 from app.models import Empresa, HistoricoAlteracao, Profissional, Representante, Usuario
 from app.validacao.documentos import tipo_documento
 
@@ -23,11 +24,31 @@ AdminDep = Annotated[Usuario, Depends(exigir_papel("admin"))]
 
 
 @auth.post("/login", response_model=Token)
-def login(sessao: SessaoDep, form: Annotated[OAuth2PasswordRequestForm, Depends()]):
+def login(request: Request, sessao: SessaoDep, form: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    chaves = (f"email:{form.username.lower()}", f"ip:{request.client.host if request.client else '?'}")
+    if tentativas.bloqueado(*chaves):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            "Muitas tentativas com senha errada. Aguarde 15 minutos e tente de novo.")
     u = sessao.scalar(select(Usuario).where(Usuario.email == form.username.lower()))
     if not u or not u.ativo or not conferir_senha(form.password, u.senha_hash):
+        tentativas.falhou(*chaves)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha incorretos.")
+    tentativas.acertou(*chaves)
     return Token(access_token=criar_token(u.id, u.papel))
+
+
+class TrocaSenha(BaseModel):
+    senha_atual: str
+    senha_nova: str = Field(min_length=10)
+
+
+@auth.post("/senha", status_code=204)
+def trocar_senha(dados: TrocaSenha, sessao: SessaoDep, u: UsuarioDep):
+    if not conferir_senha(dados.senha_atual, u.senha_hash):
+        raise HTTPException(400, "Senha atual incorreta.")
+    definir_contexto(sessao, u.id, "Troca de senha pelo próprio usuário")
+    u.senha_hash = gerar_hash(dados.senha_nova)
+    sessao.commit()
 
 
 @auth.get("/eu", response_model=UsuarioSaida)
@@ -43,6 +64,35 @@ def criar_usuario(dados: UsuarioCriar, sessao: SessaoDep, _: AdminDep):
         sessao.commit()
     except IntegrityError:
         raise HTTPException(409, "Já existe usuário com este e-mail.")
+    return u
+
+
+@api.get("/usuarios", response_model=list[UsuarioSaida])
+def listar_usuarios(sessao: SessaoDep, _: AdminDep):
+    return sessao.scalars(select(Usuario).order_by(Usuario.nome)).all()
+
+
+class UsuarioAlterar(BaseModel):
+    papel: str | None = Field(default=None, pattern="^(admin|contador|revisor)$")
+    ativo: bool | None = None
+    senha_nova: str | None = Field(default=None, min_length=10)
+
+
+@api.put("/usuarios/{uid}", response_model=UsuarioSaida)
+def alterar_usuario(uid: int, dados: UsuarioAlterar, sessao: SessaoDep, admin: AdminDep):
+    u = sessao.get(Usuario, uid)
+    if not u:
+        raise HTTPException(404, "Usuário não encontrado.")
+    if u.id == admin.id and (dados.ativo is False or (dados.papel and dados.papel != "admin")):
+        raise HTTPException(409, "Você não pode desativar nem rebaixar o próprio usuário.")
+    definir_contexto(sessao, admin.id, "Alteração de usuário pelo administrador")
+    if dados.papel:
+        u.papel = dados.papel
+    if dados.ativo is not None:
+        u.ativo = dados.ativo
+    if dados.senha_nova:
+        u.senha_hash = gerar_hash(dados.senha_nova)
+    sessao.commit()
     return u
 
 

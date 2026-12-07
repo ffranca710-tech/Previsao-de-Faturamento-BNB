@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { sessao } from './api'
+import { api, sessao, type Usuario } from './api'
 import Login from './telas/Login'
 import Lista from './telas/Lista'
 import Cadastros from './telas/Cadastros'
 import Editor from './telas/Editor'
 import Biblioteca from './telas/Biblioteca'
+import Usuarios from './telas/Usuarios'
 
 function rotaAtual() { return location.hash.replace(/^#\/?/, '') }
 
 export default function App() {
   const [rota, setRota] = useState(rotaAtual())
   const [logado, setLogado] = useState(!!sessao.token())
+  const [eu, setEu] = useState<Usuario | null>(null)
+  useEffect(() => { if (logado) api.eu().then(setEu).catch(() => setEu(null)) }, [logado])
   useEffect(() => {
     const f = () => { setRota(rotaAtual()); setLogado(!!sessao.token()) }
     addEventListener('hashchange', f)
@@ -27,11 +30,12 @@ export default function App() {
           <a href="#/">Demonstrativos</a>
           <a href="#/biblioteca">Biblioteca</a>
           <a href="#/cadastros">Empresas e profissionais</a>
+          <a href="#/usuarios">{eu?.papel === 'admin' ? 'Usuários' : 'Minha senha'}</a>
           <button className="link" onClick={() => { sessao.sair(); setLogado(false) }}>Sair</button>
         </nav>
       </header>
       <main>
-        {m ? <Editor id={Number(m[1])} key={m[1]} /> : rota === 'cadastros' ? <Cadastros /> : rota === 'biblioteca' ? <Biblioteca /> : <Lista />}
+        {m ? <Editor id={Number(m[1])} key={m[1]} /> : rota === 'cadastros' ? <Cadastros /> : rota === 'biblioteca' ? <Biblioteca /> : rota === 'usuarios' && eu ? <Usuarios eu={eu} /> : <Lista />}
       </main>
     </div>
   )

@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.0.0 · 07/12/2026 · Etapa 7 (entrega)
+- Histórico de alterações do demonstrativo na tela (inclui linhas removidas, usuário e motivo).
+- Gestão de usuários pelo administrador (criar, mudar perfil, desativar) e troca da própria senha.
+- Segurança: bloqueio após 5 senhas erradas em 15 min, cabeçalhos de segurança, recusa de subir
+  com o segredo JWT de exemplo fora do SQLite.
+- Correção: salvar produtos pela segunda vez falhava por conflito de ordem (itens antigos agora são
+  apagados antes dos novos).
+- Docker verificado com PostgreSQL 16 (migrações, importação da CNAE, telas, API); `.dockerignore`.
+- Scripts de backup e restauração do banco e dos documentos, testados.
+- Manual de uso e documentação de arquitetura.
+
 ## 0.6.0 · 07/12/2026 · Etapa 6
 - Rascunhos de texto por IA (API Claude, claude-opus-5-5, saída estruturada e fallback em caso de recusa).
 - Envio com lista fechada de campos do negócio; razão social, CNPJ/CPF e representantes nunca saem;

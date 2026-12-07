@@ -156,4 +156,23 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   // Depois de emitido, editar exige retificadora
   await page.getByRole('button', { name: '2. Produtos e serviços' }).click()
   await expect(page.getByText('crie uma retificadora')).toBeVisible()
+
+  // Histórico de alterações do demonstrativo, com quem fez e o que mudou
+  await page.getByRole('button', { name: '5. Revisão e emissão' }).click()
+  await page.locator('.historico summary').click()
+  await expect(page.locator('.historico tbody tr').first()).toBeVisible()
+  await expect(page.locator('.historico')).toContainText('incluiu Documento emitido')
+  await expect(page.locator('.historico')).toContainText('Projeção aplicada: sazonal')
+  await foto('7-historico')
+
+  // Usuários: o administrador cria um revisor
+  await page.getByRole('navigation').getByRole('link', { name: 'Usuários' }).click()
+  await page.getByLabel('Nome').fill('Revisora de Teste')
+  await page.getByLabel('E-mail').fill('revisora@exemplo.com.br')
+  await page.getByLabel('Senha inicial (mínimo 10)').fill('senha-revisora-123')
+  await page.locator('form.cartao').nth(1).locator('select').selectOption('revisor')
+  await page.getByRole('button', { name: 'Criar usuário' }).click()
+  await expect(page.locator('.ok')).toHaveText('Usuário criado.')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await foto('8-usuarios')
 })

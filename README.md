@@ -4,7 +4,11 @@ Gera o "Demonstrativo de Receitas Projetadas para Empresas em Implantação" no 
 oficial do Banco do Nordeste (versão 02/08/2021), com cálculos auditáveis, histórico de
 alterações e exportação Excel e PDF.
 
-Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento completo).
+Documentação:
+- **Manual de uso:** `docs/manual-de-uso.md`
+- **Arquitetura técnica:** `docs/arquitetura.md`
+- **Diagnóstico e plano aprovados:** `docs/diagnostico.md`
+- **Histórico de versões:** `CHANGELOG.md`
 
 ## Situação
 
@@ -17,19 +21,31 @@ Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento
 | 4 | Projetor de 12 meses | Concluída |
 | 5 | Biblioteca CNAE | Concluída |
 | 6 | Textos com IA, com aprovação | Concluída |
-| 7 | Integração e entrega | Próxima |
+| 7 | Integração e entrega (segurança, usuários, histórico na tela, Docker, backup, manuais) | Concluída (v1.0.0) |
 
 ## Como rodar
 
 ### Com Docker (recomendado)
 
 ```bash
-cp .env.exemplo .env      # edite as senhas e o segredo
-docker compose up --build
+cp .env.exemplo .env      # edite as senhas e o segredo (e a chave da IA, se for usar)
+docker compose up -d --build
 # Telas em http://127.0.0.1:8000  ·  documentação da API em http://127.0.0.1:8000/docs
 ```
 
-Entre com o e-mail e a senha de `DRP_ADMIN_EMAIL` e `DRP_ADMIN_SENHA` do `.env`.
+Entre com o e-mail e a senha de `DRP_ADMIN_EMAIL` e `DRP_ADMIN_SENHA` do `.env` e troque a senha
+em **Usuários**. Na primeira subida a API cria as tabelas, importa a CNAE 2.3 e carrega os modelos
+iniciais da biblioteca (como rascunho).
+
+Para acesso por outros computadores, publique por um proxy HTTPS (Caddy ou Nginx) na frente da
+porta 8000; a porta fica presa a `127.0.0.1` de propósito.
+
+### Cópia de segurança
+
+```bash
+./scripts/backup.sh                    # banco + documentos emitidos em ./backups, com SHA-256
+./scripts/restaurar.sh backups/banco-AAAAMMDD-HHMMSS.dump backups/documentos-AAAAMMDD-HHMMSS.tar.gz
+```
 
 ### Sem Docker (desenvolvimento)
 

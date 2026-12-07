@@ -41,3 +41,10 @@ def dados_ficticios(**alteracoes):
     )
     base.update(alteracoes)
     return DadosDemonstrativo(**base)
+
+
+@pytest.fixture(autouse=True)
+def _zerar_tentativas_de_login():
+    from app.core.seguranca import tentativas
+    tentativas._falhas.clear()
+    yield

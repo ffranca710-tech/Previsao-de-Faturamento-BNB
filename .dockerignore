@@ -1,0 +1,13 @@
+.git
+.env
+**/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+**/__pycache__
+**/.pytest_cache
+**/*.db
+backend/documentos
+*.xls
+*.xlsx
+!backend/modelos_bnb/*.xlsx

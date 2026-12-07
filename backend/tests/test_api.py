@@ -49,7 +49,7 @@ EMPRESA = {"razao_social": "Empresa Exemplo Ltda", "documento": "11444777000161"
 
 def test_saude(cliente):
     r = cliente.get("/saude")
-    assert r.json() == {"status": "ok", "versao": "0.6.0", "modelo_bnb": "02/08/2021", "modelo_presente": True}
+    assert r.json() == {"status": "ok", "versao": "1.0.0", "modelo_bnb": "02/08/2021", "modelo_presente": True}
 
 
 def test_login(cliente):

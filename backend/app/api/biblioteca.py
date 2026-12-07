@@ -245,3 +245,41 @@ def historico_ia(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
     d = _obter(sessao, demonstrativo_id)
     ids = [v.id for v in d.versoes]
     return sessao.scalars(select(UsoIA).where(UsoIA.versao_id.in_(ids)).order_by(UsoIA.id.desc())).all()
+
+
+# ---------------------------------------------------------------- histórico do demonstrativo (Etapa 7)
+
+class HistoricoItem(BaseModel):
+    data_hora: datetime
+    usuario: str | None
+    entidade: str
+    entidade_id: str
+    acao: str
+    campo: str | None
+    valor_anterior: str | None
+    valor_novo: str | None
+    motivo: str | None
+
+
+FILHAS = ("item_produto", "receita_mensal", "texto_secao", "cenario_projecao", "documento_gerado")
+CAMPOS_TECNICOS = {"id", "versao_id", "demonstrativo_id", "hash_conteudo", "caminho"}
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/historico", response_model=list[HistoricoItem])
+def historico_demonstrativo(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep, limite: int = 500):
+    """Histórico de tudo que compõe o demonstrativo, inclusive linhas já removidas."""
+    from sqlalchemy import and_, or_
+    from app.models import HistoricoAlteracao as H, Usuario
+    d = _obter(sessao, demonstrativo_id)
+    vids = [str(v.id) for v in d.versoes]
+    filhas = sessao.execute(select(H.entidade, H.entidade_id).where(
+        H.entidade.in_(FILHAS), H.campo == "versao_id", H.valor_novo.in_(vids)).distinct()).all()
+    alvos = [and_(H.entidade == "demonstrativo", H.entidade_id == str(d.id)),
+             and_(H.entidade == "demonstrativo_versao", H.entidade_id.in_(vids))]
+    alvos += [and_(H.entidade == e, H.entidade_id == i) for e, i in filhas]
+    linhas = sessao.scalars(select(H).where(or_(*alvos), H.campo.not_in(CAMPOS_TECNICOS))
+                            .order_by(H.id.desc()).limit(max(1, min(limite, 2000)))).all()
+    nomes = {u.id: u.nome for u in sessao.scalars(select(Usuario))}
+    return [HistoricoItem(data_hora=h.data_hora, usuario=nomes.get(h.usuario_id), entidade=h.entidade,
+                          entidade_id=h.entidade_id, acao=h.acao, campo=h.campo, valor_anterior=h.valor_anterior,
+                          valor_novo=h.valor_novo, motivo=h.motivo) for h in linhas]

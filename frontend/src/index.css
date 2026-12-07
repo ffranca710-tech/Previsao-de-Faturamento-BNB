@@ -63,4 +63,7 @@ button.mini { padding: 2px 8px; font-size: 13px; }
 .painel-ia { border-left: 3px solid #4a6fa5; padding: 4px 0 4px 12px; margin-top: 8px; }
 .detalhe-ia { margin-top: 6px; font-size: 14px; }
 pre.pacote { white-space: pre-wrap; max-height: 240px; overflow: auto; font-size: 12px; background: #f6f6f6; padding: 6px; }
+/* Histórico */
+.historico { margin-top: 16px; font-size: 13px; }
+.historico td.valor { max-width: 260px; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .duas { grid-template-columns: 1fr; } }

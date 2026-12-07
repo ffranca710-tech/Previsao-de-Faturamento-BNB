@@ -92,3 +92,15 @@ def test_contador_cadastra_mas_nao_aprova_sazonalidade(cliente):  # noqa: F811
                                                           "fonte": "Estudo setorial de varejo de vestuário"})
     assert s.status_code == 201
     assert cliente.post(f"/sazonalidades/{s.json()['id']}/aprovar", headers=ct).status_code == 403
+
+
+def test_historico_do_demonstrativo_inclui_itens_removidos(cliente):  # noqa: F811
+    h = _token(cliente)
+    did = _demonstrativo(cliente, h)
+    cliente.put(f"/demonstrativos/{did}/conteudo", headers=h,
+                json={"itens": [{"nome": "Só um", "quantidade_ano": "1", "valor_unitario": "10"}], "motivo": "Revisão"})
+    hist = cliente.get(f"/demonstrativos/{did}/historico", headers=h).json()
+    assert any(x["entidade"] == "item_produto" and x["acao"] == "excluir" and x["valor_anterior"] == "Serviço B"
+               for x in hist)
+    assert any(x["motivo"] == "Revisão" for x in hist) and hist[0]["usuario"] is not None
+    assert not any(x["campo"] in ("id", "versao_id") for x in hist)

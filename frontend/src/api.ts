@@ -42,6 +42,9 @@ export type Modelo = {
 export type Sugestao = { modelo: Modelo; texto_preenchido: string; lacunas: string[] }
 export type GeracaoIA = { demonstrativo: Demonstrativo; fatos_usados: string[]; lacunas: string[]; modelo: string }
 export type UsoIA = { id: number; secao: string; modelo: string; tokens: number | null; data_hora: string; prompt_resumo: string; resposta: string }
+export type Historico = { data_hora: string; usuario: string | null; entidade: string; entidade_id: string; acao: string
+  campo: string | null; valor_anterior: string | null; valor_novo: string | null; motivo: string | null }
+export type Usuario = { id: number; nome: string; email: string; papel: 'admin' | 'contador' | 'revisor'; ativo: boolean }
 export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
 
 const CHAVE = 'drp_token'
@@ -84,7 +87,7 @@ const json = async <T,>(m: string, u: string, c?: unknown) => (await req(m, u, c
 export const api = {
   login: async (email: string, senha: string) =>
     sessao.entrar((await (await req('POST', '/auth/login', { username: email, password: senha }, true)).json()).access_token),
-  eu: () => json<{ nome: string; papel: string }>('GET', '/auth/eu'),
+  eu: () => json<Usuario>('GET', '/auth/eu'),
   empresas: () => json<Empresa[]>('GET', '/empresas'),
   criarEmpresa: (e: unknown) => json<Empresa>('POST', '/empresas', e),
   profissionais: () => json<Profissional[]>('GET', '/profissionais'),
@@ -122,5 +125,10 @@ export const api = {
   gerarIA: (id: number, secao: string, instrucoes: string) =>
     json<GeracaoIA>('POST', `/demonstrativos/${id}/textos/${secao}/gerar-ia`, { instrucoes: instrucoes || null }),
   usoIA: (id: number) => json<UsoIA[]>('GET', `/demonstrativos/${id}/uso-ia`),
+  historico: (id: number) => json<Historico[]>('GET', `/demonstrativos/${id}/historico`),
+  usuarios: () => json<Usuario[]>('GET', '/usuarios'),
+  criarUsuario: (u: unknown) => json<Usuario>('POST', '/usuarios', u),
+  alterarUsuario: (id: number, u: unknown) => json<Usuario>('PUT', `/usuarios/${id}`, u),
+  trocarSenha: async (senha_atual: string, senha_nova: string) => { await req('POST', '/auth/senha', { senha_atual, senha_nova }) },
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
 }

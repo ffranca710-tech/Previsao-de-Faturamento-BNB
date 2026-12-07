@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.calculo import projecao as proj
 from app.calculo.motor import Item, conferir
@@ -55,6 +55,9 @@ def salvar_conteudo(d: Demonstrativo, conteudo: dict) -> DemonstrativoVersao:
             setattr(v, campo, conteudo[campo])
     if "itens" in conteudo:
         v.itens.clear()
+        sessao = object_session(v)
+        if sessao is not None:
+            sessao.flush()   # apaga as linhas antigas antes de inserir (ordem é única por versão)
         for ordem, it in enumerate(conteudo["itens"], 1):
             item = Item(it["nome"], it.get("quantidade_ano"), it.get("valor_unitario"))
             v.itens.append(ItemProduto(ordem=ordem, nome=it["nome"], quantidade_ano=it.get("quantidade_ano"),

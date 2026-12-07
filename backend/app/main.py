@@ -11,13 +11,14 @@ import app.core.auditoria  # noqa: F401  (registra o histórico automático)
 from app.api.biblioteca import rotas as biblioteca_rotas
 from app.api.demonstrativos import rotas as demonstrativos
 from app.api.rotas import api, auth
+from app.core.seguranca import conferir_configuracao
 from app.config import config
 from app.core.seguranca import gerar_hash
 from app.db import SessaoLocal
 from app.excel.mapa import carregar_mapa
 from app.models import Usuario
 
-VERSAO = "0.6.0"
+VERSAO = "1.0.0"
 
 
 def garantir_admin():
@@ -42,12 +43,27 @@ def garantir_biblioteca():
 
 @asynccontextmanager
 async def ciclo(_app: FastAPI):
+    conferir_configuracao()
     garantir_admin()
     garantir_biblioteca()
     yield
 
 
 app = FastAPI(title="Sistema Inteligente de Demonstrativo de Receitas Projetadas", version=VERSAO, lifespan=ciclo)
+
+
+@app.middleware("http")
+async def cabecalhos_de_seguranca(request, call_next):
+    resposta = await call_next(request)
+    resposta.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resposta.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resposta.headers.setdefault("Referrer-Policy", "no-referrer")
+    resposta.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith(("/demonstrativos", "/documentos", "/usuarios", "/auth", "/empresas")):
+        resposta.headers.setdefault("Cache-Control", "no-store")
+    return resposta
+
+
 app.include_router(auth)
 app.include_router(api)
 app.include_router(demonstrativos)
