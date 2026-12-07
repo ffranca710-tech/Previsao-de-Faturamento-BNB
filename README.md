@@ -12,8 +12,8 @@ Diagnóstico e plano aprovados: ver `docs/diagnostico.md` (link para o documento
 | --- | --- | --- |
 | 0 | Fundação: API, banco com migrações, login, papéis, histórico de alterações | Concluída |
 | 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores | Concluída |
-| 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção) | Próxima |
-| 3 | Gerador do Demonstrativo (telas e API) | |
+| 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
+| 3 | Gerador do Demonstrativo (telas e API) | Próxima |
 | 4 | Projetor de 12 meses | |
 | 5 | Biblioteca CNAE | |
 | 6 | Textos com IA, com aprovação | |
@@ -62,6 +62,23 @@ DRP_TESTE_DATABASE_URL=postgresql+psycopg://usuario@host/banco_teste python -m p
   modelo mestre seja idêntico a ela, exceto pelas 3 correções aprovadas.
 - Todo cálculo passa por `app/calculo/motor.py` (Decimal, arredondamento meio para cima) e é
   conferido contra o LibreOffice recalculando o arquivo (`test_recalculo.py`).
+
+## Gerar um demonstrativo (Etapa 2)
+
+```python
+from app.excel.gerador import gerar
+resultado = gerar(dados, Path("saidas"), formatos=("xlsx", "pdf", "xls"))
+```
+
+`gerar` valida (erros bloqueiam), preenche o modelo, recalcula no LibreOffice, confere os
+totais com o motor ao centavo, oculta as linhas como a macro `Impr_Dem` e devolve cada
+arquivo com SHA-256. Exemplo completo: `python -m scripts.demonstrar_etapa2 saidas`.
+
+O teste `test_fidelidade_visual.py` gera o PDF com os dados do exemplo do BNB e exige que ele
+seja idêntico, pixel a pixel, ao PDF da planilha original impressa pela regra da macro.
+
+Para o PDF sair com a fonte do modelo, instale a Trebuchet MS no servidor. Sem ela o
+LibreOffice usa uma fonte substituta e as quebras de linha podem mudar.
 
 ## Segurança
 

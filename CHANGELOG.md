@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.2.0 · 07/12/2026 · Etapa 2
+- Gerador de .xlsx, PDF e .xls com SHA-256 por arquivo.
+- Regra de impressão da macro Impr_Dem: oculta linhas com indicador 0 (15 a 90) e sempre 46 a 53.
+- Dupla checagem obrigatória: o arquivo não sai se o recálculo divergir do motor.
+- Validação antes da emissão: campos obrigatórios, CNPJ/CPF, limites do modelo, totais
+  (bloqueio sem motivo registrado), justificativa da retificadora, avisos de texto cortado.
+- Teste visual: PDF gerado idêntico pixel a pixel ao original impresso pela regra da macro.
+
 ## 0.1.0 · 07/12/2026 · Etapas 0 e 1
 - API FastAPI com login (Argon2 + JWT), papéis e cadastro de usuários, profissionais e empresas.
 - Esquema completo do banco (19 tabelas) com migração Alembic testada em SQLite e PostgreSQL 16.
