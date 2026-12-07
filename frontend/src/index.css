@@ -67,3 +67,18 @@ pre.pacote { white-space: pre-wrap; max-height: 240px; overflow: auto; font-size
 .historico { margin-top: 16px; font-size: 13px; }
 .historico td.valor { max-width: 260px; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .duas { grid-template-columns: 1fr; } }
+/* Empresas e tabela CNAE */
+form.filtro { align-items: flex-end; }
+tr.selecionada td { background: #f7eef3; }
+.trilha { margin-bottom: 8px; font-size: 14px; }
+.lista-cnae { list-style: none; padding: 0; margin: 0; max-height: 460px; overflow-y: auto; }
+.lista-cnae li { padding: 5px 0; border-bottom: 1px solid #eee; }
+.lista-cnae button.link { text-align: left; color: #1d1d1f; }
+.hierarquia { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; }
+.hierarquia dt { color: #666; }
+.hierarquia dd { margin: 0; }
+.nota { white-space: pre-line; font-size: 13px; color: #444; background: #fafafa; padding: 8px; border-radius: 4px; }
+.previa { border-left: 3px solid var(--bnb); padding-left: 12px; margin: 12px 0; }
+label.marcar { display: flex; flex-direction: row; gap: 8px; align-items: center; justify-content: flex-start; }
+label.marcar input { width: auto; }
+table.historico { font-size: 13px; }

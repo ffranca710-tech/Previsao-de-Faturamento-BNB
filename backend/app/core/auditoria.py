@@ -23,7 +23,8 @@ def definir_contexto(sessao: Session, usuario_id: int | None = None, motivo: str
         sessao.info["usuario_id"] = usuario_id
     sessao.info["motivo"] = motivo
 
-NAO_AUDITADAS = {"historico_alteracao", "uso_ia"}
+# A tabela CNAE é auditada em lote por CnaeAtualizacao (cada carga guarda o que mudou).
+NAO_AUDITADAS = {"historico_alteracao", "uso_ia", "cnae_subclasse", "cnae_atualizacao"}
 CAMPOS_SIGILOSOS = {"senha_hash"}
 
 

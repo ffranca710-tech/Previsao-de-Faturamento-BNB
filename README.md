@@ -15,7 +15,7 @@ Documentação:
 | Etapa | Conteúdo | Situação |
 | --- | --- | --- |
 | 0 | Fundação: API, banco com migrações, login, papéis, histórico de alterações | Concluída |
-| 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores | Concluída |
+| 1 | Modelo mestre .xlsx, mapa de células, motor de cálculo, validadores; banco de empresas com CNAEs principal e secundários, categorias e atualização da tabela CNAE pelo IBGE | Concluída (complemento na v1.1.0) |
 | 2 | Gerador de Excel e PDF (regra de impressão da macro, proteção, validação) | Concluída |
 | 3 | Gerador do Demonstrativo (telas e API) | Concluída |
 | 4 | Projetor de 12 meses | Concluída |

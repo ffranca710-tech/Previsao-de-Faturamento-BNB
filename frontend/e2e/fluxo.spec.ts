@@ -11,20 +11,68 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByLabel('Senha').fill('senha-e2e-12345')
   await page.getByRole('button', { name: 'Entrar' }).click()
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Empresas e profissionais' }).click()
+  // Empresa: CNAE principal e secundário da tabela oficial, validação e edição com histórico
+  await page.getByRole('navigation').getByRole('link', { name: 'Empresas' }).click()
+  await page.getByRole('button', { name: '+ Nova empresa' }).click()
   await page.getByLabel('Razão social').fill('Empresa Exemplo Ltda')
   await page.getByLabel('CNPJ ou CPF').fill('11.444.777/0001-62')
   await page.getByLabel('Município').fill('Fortaleza')
-  await page.getByLabel('CNAE principal (opcional)').fill('práticas integrativas')
+  await page.getByLabel('CNAE principal', { exact: true }).fill('práticas integrativas')
   await page.getByRole('option').filter({ hasText: '8690-9/01' }).click()
   await expect(page.locator('.cnae-escolhido').first()).toContainText('Atividades de práticas integrativas')
-  await page.getByPlaceholder('Nome').fill('Representante de Teste')
-  await page.getByPlaceholder('CPF').fill('529.982.247-25')
+  await page.getByRole('button', { name: '+ CNAE secundário' }).click()
+  await page.getByLabel('CNAE secundário 1', { exact: true }).fill('8650004')
+  await page.getByRole('option').filter({ hasText: '8650-0/04' }).click()
+  await page.getByLabel('Nome do representante 1').fill('Representante de Teste')
+  await page.getByLabel('CPF do representante 1').fill('529.982.247-25')
   await page.getByRole('button', { name: 'Cadastrar empresa' }).click()
   await expect(page.locator('.erro')).toContainText('Documento inválido')          // CNPJ errado é recusado
   await page.getByLabel('CNPJ ou CPF').fill('11.444.777/0001-61')
   await page.getByRole('button', { name: 'Cadastrar empresa' }).click()
   await expect(page.locator('.ok')).toHaveText('Empresa cadastrada.')
+  await expect(page.locator('tbody tr').first()).toContainText('8690-9/01')
+  await page.getByLabel('Nome fantasia').fill('Clínica Exemplo')
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()            // sem motivo: o navegador barra
+  await page.getByLabel('Motivo da alteração (obrigatório)').fill('Inclusão do nome fantasia')
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.locator('.ok')).toHaveText('Alterações salvas.')
+  await expect(page.locator('table.historico')).toContainText('Inclusão do nome fantasia')
+  await expect(page.locator('table.historico')).toContainText('8650-0/04')
+  await page.getByLabel('CNAE (código ou início)').fill('8650')
+  await page.getByRole('button', { name: 'Pesquisar', exact: true }).click()
+  await expect(page.locator('tbody tr').first()).toContainText('Clínica Exemplo')    // achada pelo CNAE secundário
+  await foto('0-empresas')
+
+  // Tabela CNAE: categorias oficiais e detalhe da subclasse
+  await page.getByRole('navigation').getByRole('link', { name: 'Tabela CNAE' }).click()
+  await page.getByRole('button', { name: /^Q .*SAÚDE HUMANA/i }).click()
+  await page.getByRole('button', { name: /^86 / }).click()
+  await page.getByRole('button', { name: /^86\.9 / }).click()
+  await page.getByRole('button', { name: /^8690-9 / }).click()
+  await page.getByRole('button', { name: /^8690-9\/01 / }).click()
+  await expect(page.locator('.hierarquia')).toContainText('1 cadastrada(s) com este CNAE')
+  await page.getByLabel('Pesquisar CNAE').fill('loja de roupas')
+  await page.getByRole('button', { name: 'Pesquisar', exact: true }).click()
+  await expect(page.locator('.lista-cnae li').first()).toContainText('4781-4/00')
+  // Atualização da base: arquivo no formato da API do IBGE, modo parcial, prévia antes de gravar
+  const ibge = [{ id: '4781400', descricao: 'COMÉRCIO VAREJISTA DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS',
+    classe: { id: '47814', descricao: 'COMÉRCIO VAREJISTA DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS', observacoes: [],
+      grupo: { id: '478', descricao: 'COMÉRCIO VAREJISTA DE PRODUTOS NOVOS NÃO ESPECIFICADOS ANTERIORMENTE E DE PRODUTOS USADOS',
+        divisao: { id: '47', descricao: 'COMÉRCIO VAREJISTA', secao: { id: 'G', descricao: 'COMÉRCIO; REPARAÇÃO DE VEÍCULOS AUTOMOTORES E MOTOCICLETAS' } } } },
+    atividades: ['ROUPAS; COMÉRCIO VAREJISTA', 'BOUTIQUE; COMÉRCIO VAREJISTA'], observacoes: [] }]
+  await page.getByLabel('Arquivo oficial').setInputFiles({ name: 'subclasses.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ibge)) })
+  await page.getByLabel('Modo').selectOption('parcial')
+  await page.getByRole('button', { name: 'Ver prévia do arquivo' }).click()
+  await expect(page.getByLabel('Prévia da atualização')).toContainText('Com atividades/notas do IBGE')
+  await page.getByLabel('Motivo (obrigatório)').fill('Teste com atividades do IBGE')
+  await page.getByRole('button', { name: 'Confirmar atualização' }).click()
+  await expect(page.locator('.ok')).toHaveText('Tabela CNAE atualizada e registrada.')
+  await page.getByLabel('Pesquisar CNAE').fill('boutique')
+  await page.getByRole('button', { name: 'Pesquisar', exact: true }).click()
+  await expect(page.locator('.lista-cnae li').first()).toContainText('atividade: boutique; comércio varejista')
+  await foto('0-tabela-cnae')
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Profissionais e sazonalidade' }).click()
   await page.getByLabel('Nome', { exact: true }).fill('Profissional de Teste')
   await page.getByLabel('Registro').fill('000000/O-0')
   await page.getByRole('button', { name: 'Cadastrar profissional' }).click()

@@ -1,10 +1,15 @@
 // Cliente da API. Nenhum cálculo financeiro é feito no navegador: totais vêm sempre da API.
 export type Pendencia = { nivel: 'erro' | 'aviso'; campo: string; mensagem: string }
 export type Representante = { nome: string; cpf: string; ordem: number }
+export type EmpresaCnae = { codigo: string; tipo: 'principal' | 'secundario'; ordem: number; descricao: string | null; ativo: boolean }
 export type Empresa = {
-  id: number; razao_social: string; documento: string; tipo_documento: string; municipio: string; uf: string
-  municipio_uf: string; cnae_principal: string | null; representantes: Representante[]
+  id: number; razao_social: string; nome_fantasia: string | null; documento: string; tipo_documento: string
+  municipio: string; uf: string; municipio_uf: string; cnae_principal: string | null; cnaes_secundarios: string[]
+  cnaes: EmpresaCnae[]; observacoes: string | null; ativa: boolean; criado_em: string | null; atualizado_em: string | null
+  representantes: Representante[]
 }
+export type HistoricoEmpresa = { entidade: string; acao: string; campo: string | null; valor_anterior: string | null
+  valor_novo: string | null; usuario: string | null; motivo: string | null; data_hora: string }
 export type Profissional = { id: number; nome: string; conselho: string; registro: string; uf: string; texto_modelo: string }
 export type Item = { ordem?: number; nome: string; quantidade_ano: string | null; valor_unitario: string | null; valor_total?: string | null }
 export type Texto = { secao: string; texto: string; origem: string; status: 'sugerido' | 'editado' | 'aprovado'; aprovado_em: string | null }
@@ -33,7 +38,22 @@ export type Sazonalidade = { id: number; codigo_cnae: string; fatores: string[];
 export type Cnae = {
   codigo: string; descricao: string; classe: string; classe_descricao: string | null; grupo: string; grupo_descricao: string | null
   divisao: string; divisao_descricao: string | null; secao: string; secao_descricao: string | null
+  ativo: boolean; atividade_encontrada?: string | null
 }
+export type CnaeDetalhe = Cnae & { atividades: string[] | null; observacoes: string[] | null; versao_tabela: string; empresas: number }
+export type Categoria = { nivel: 'secao' | 'divisao' | 'grupo' | 'classe'; codigo: string; descricao: string; subclasses: number }
+export type AtualizacaoCnae = {
+  id: number; data_hora: string; usuario_id: number | null; origem: string; nome_arquivo: string | null; formato: string
+  sha256: string; versao_tabela: string; modo: string; total: number; novos: number; alterados: number
+  desativados: number; reativados: number; enriquecidos: number; motivo: string | null
+}
+export type PreviaCnae = {
+  sha256: string; nome_arquivo: string; formato: string; origem: string; modo: string; total: number; novos: number
+  alterados: number; desativados: number; reativados: number; enriquecidos: number
+  impacto: { empresas?: number[]; modelos_texto?: number[]; sazonalidades?: number[] }
+  exemplos: { novos: string[]; alterados: { codigo: string; campos: Record<string, [string, string]> }[]; desativados: string[]; reativados: string[] }
+}
+export type TabelaCnae = { versao: string; subclasses: number; ativas: number; com_atividades: number; ultima_atualizacao: AtualizacaoCnae | null }
 export type Modelo = {
   id: number; codigo_cnae: string; nivel: 'subclasse' | 'classe' | 'divisao' | 'geral'; secao: string; titulo: string | null
   texto: string; observacao: string | null; status: 'rascunho' | 'aprovado' | 'arquivado'; versao: number
@@ -69,12 +89,13 @@ function mensagemDeErro(corpo: unknown): string {
   return 'Erro inesperado.'
 }
 
-async function req(metodo: string, url: string, corpo?: unknown, form = false): Promise<Response> {
+async function req(metodo: string, url: string, corpo?: unknown, form = false, multipart = false): Promise<Response> {
   const headers: Record<string, string> = {}
   const t = sessao.token()
   if (t) headers.Authorization = `Bearer ${t}`
   let body: BodyInit | undefined
-  if (form) { body = new URLSearchParams(corpo as Record<string, string>) }
+  if (multipart) { body = corpo as FormData }
+  else if (form) { body = new URLSearchParams(corpo as Record<string, string>) }
   else if (corpo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(corpo) }
   const r = await fetch(url, { method: metodo, headers, body })
   if (r.status === 401 && url !== '/auth/login') { sessao.sair(); location.hash = '' }
@@ -88,8 +109,11 @@ export const api = {
   login: async (email: string, senha: string) =>
     sessao.entrar((await (await req('POST', '/auth/login', { username: email, password: senha }, true)).json()).access_token),
   eu: () => json<Usuario>('GET', '/auth/eu'),
-  empresas: () => json<Empresa[]>('GET', '/empresas'),
+  empresas: (filtro: Record<string, string> = {}) =>
+    json<Empresa[]>('GET', `/empresas?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`),
   criarEmpresa: (e: unknown) => json<Empresa>('POST', '/empresas', e),
+  alterarEmpresa: (id: number, e: unknown) => json<Empresa>('PUT', `/empresas/${id}`, e),
+  historicoEmpresa: (id: number) => json<HistoricoEmpresa[]>('GET', `/empresas/${id}/historico`),
   profissionais: () => json<Profissional[]>('GET', '/profissionais'),
   criarProfissional: (p: unknown) => json<Profissional>('POST', '/profissionais', p),
   demonstrativos: () => json<Resumo[]>('GET', '/demonstrativos'),
@@ -110,8 +134,20 @@ export const api = {
   sazonalidades: (cnae?: string) => json<Sazonalidade[]>('GET', `/sazonalidades${cnae ? `?cnae=${encodeURIComponent(cnae)}` : ''}`),
   criarSazonalidade: (s: unknown) => json<Sazonalidade>('POST', '/sazonalidades', s),
   aprovarSazonalidade: (sid: number) => json<Sazonalidade>('POST', `/sazonalidades/${sid}/aprovar`),
-  buscarCnae: (q: string) => json<Cnae[]>('GET', `/cnae?q=${encodeURIComponent(q)}`),
-  cnae: (codigo: string) => json<Cnae>('GET', `/cnae/${codigo}`),
+  buscarCnae: (q: string, filtro: Record<string, string> = {}) =>
+    json<Cnae[]>('GET', `/cnae?${new URLSearchParams(Object.entries({ q, ...filtro }).filter(([, v]) => v))}`),
+  cnae: (codigo: string) => json<CnaeDetalhe>('GET', `/cnae/${codigo}`),
+  tabelaCnae: () => json<TabelaCnae>('GET', '/cnae/tabela'),
+  categoriasCnae: (nivel: string, pai = '') =>
+    json<Categoria[]>('GET', `/cnae/categorias?${new URLSearchParams(pai ? { nivel, pai } : { nivel })}`),
+  atualizacoesCnae: () => json<AtualizacaoCnae[]>('GET', '/cnae/atualizacoes'),
+  previaCnae: async (arquivo: File, modo: string) => {
+    const f = new FormData(); f.append('arquivo', arquivo); f.append('modo', modo)
+    return (await req('POST', '/cnae/atualizacao/previa', f, false, true)).json() as Promise<PreviaCnae>
+  },
+  previaCnaeIbge: (modo: string) => json<PreviaCnae>('POST', `/cnae/atualizacao/previa-ibge?modo=${modo}`),
+  aplicarCnae: (d: { sha256: string; modo: string; versao_tabela: string; motivo: string }) =>
+    json<AtualizacaoCnae>('POST', '/cnae/atualizacao', d),
   modelos: (filtro: Record<string, string> = {}) =>
     json<Modelo[]>('GET', `/modelos?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`),
   criarModelo: (m: unknown) => json<Modelo>('POST', '/modelos', m),

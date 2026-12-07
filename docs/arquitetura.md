@@ -40,12 +40,15 @@ navegador: todo total exibido vem do servidor.
 
 ## Banco de dados
 
-Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE). Tabelas principais:
+Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE, 0003 CNAEs da empresa e atualizações da tabela). Tabelas principais:
 
-- Cadastros: `usuario`, `profissional`, `empresa`, `representante`.
+- Cadastros: `usuario`, `profissional`, `empresa` (com nome fantasia, observações, situação), `representante`,
+  `empresa_cnae` (um CNAE principal, ordem 0, e até 99 secundários; código ligado por chave estrangeira à tabela oficial).
 - Demonstrativo: `demonstrativo`, `demonstrativo_versao`, `item_produto`, `receita_mensal`, `texto_secao`, `documento_gerado`.
 - Projetor: `cenario_projecao`, `memoria_calculo`, `sazonalidade_cnae`.
-- Biblioteca: `cnae_subclasse`, `modelo_justificativa`.
+- Biblioteca: `cnae_subclasse` (hierarquia seção > divisão > grupo > classe > subclasse, atividades e notas
+  do IBGE quando importadas, situação ativa/desativada), `cnae_atualizacao` (cada carga: origem, arquivo,
+  SHA-256, modo, contagens e o detalhe do que mudou), `modelo_justificativa`.
 - Auditoria: `historico_alteracao` (somente inserção, campo a campo, sem senha), `uso_ia`.
 - Modelo: `modelo_bnb`.
 

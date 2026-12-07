@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -74,7 +75,12 @@ class EmpresaEntrada(BaseModel):
     documento: str
     municipio: str = Field(min_length=2, max_length=120)
     uf: str
+    nome_fantasia: str | None = Field(default=None, max_length=200)
     cnae_principal: str | None = Field(default=None, pattern=r"^\d{4}-\d/\d{2}$")
+    cnaes_secundarios: list[Annotated[str, Field(pattern=r"^\d{4}-\d/\d{2}$")]] = Field(
+        default_factory=list, max_length=99, description="Até 99, como no cartão CNPJ")
+    observacoes: str | None = Field(default=None, max_length=2000)
+    ativa: bool = True
     representantes: list[RepresentanteEntrada] = Field(default_factory=list, max_length=5)
     motivo: str | None = Field(default=None, description="Motivo da alteração, gravado no histórico")
 
@@ -92,6 +98,15 @@ class EmpresaEntrada(BaseModel):
         return v
 
 
+class EmpresaCnaeSaida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    codigo: str
+    tipo: str
+    ordem: int
+    descricao: str | None = None
+    ativo: bool = True
+
+
 class EmpresaSaida(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -101,7 +116,14 @@ class EmpresaSaida(BaseModel):
     municipio: str
     uf: str
     municipio_uf: str
+    nome_fantasia: str | None = None
     cnae_principal: str | None
+    cnaes_secundarios: list[str] = []
+    cnaes: list[EmpresaCnaeSaida] = []
+    observacoes: str | None = None
+    ativa: bool = True
+    criado_em: datetime | None = None
+    atualizado_em: datetime | None = None
     representantes: list[RepresentanteSaida]
 
 

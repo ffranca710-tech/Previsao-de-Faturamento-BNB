@@ -16,11 +16,39 @@ de Receitas Projetadas no modelo do Banco do Nordeste (versão 02/08/2021), em E
 
 Cinco senhas erradas seguidas bloqueiam o login por 15 minutos.
 
-## 2. Cadastros (Empresas e profissionais)
+## 2. Cadastros
 
-- **Empresa:** razão social, CNPJ ou CPF (validados), município e UF, CNAE principal e até 5
-  representantes com CPF. O CNAE é buscado na tabela oficial CNAE 2.3: digite o código (4781) ou
-  palavras ("loja de roupas") e escolha na lista.
+### 2.1 Empresas (menu Empresas)
+
+- **Pesquisar:** por razão social, nome fantasia ou CNPJ/CPF, e por CNAE (código completo ou o
+  começo dele, como 47 ou 4781). A pesquisa por CNAE acha o principal e os secundários.
+- **Cadastrar:** razão social, nome fantasia, CNPJ ou CPF (validados), município e UF, CNAE
+  principal, CNAEs secundários (até 99, como no cartão CNPJ), até 5 representantes com CPF,
+  observações e situação (ativa/inativa). Os CNAEs são escolhidos na tabela oficial: digite o
+  código (4781) ou palavras ("loja de roupas") e escolha na lista.
+- **Regras:** sem CNAE principal não há secundário; o principal não se repete como secundário;
+  nenhum código se repete; só códigos da tabela oficial. Um código desativado numa atualização
+  da tabela continua na empresa que já o tinha (a tela avisa), mas não pode ser incluído de novo.
+- **Editar:** clique em Editar, mude o que precisar e informe o **motivo**. O quadro
+  **Histórico do cadastro** mostra cada inclusão, alteração e exclusão (empresa, CNAEs e
+  representantes) com data, usuário, valor anterior, valor novo e motivo.
+
+### 2.2 Tabela CNAE (menu Tabela CNAE)
+
+- **Pesquisar** por código, descrição ou atividade, com filtro por seção.
+- **Navegar** pelas categorias oficiais: seção > divisão > grupo > classe > subclasse.
+- **Detalhe** da subclasse: hierarquia, quantas empresas usam o código e, quando a tabela vier do
+  arquivo do IBGE, a lista de atividades e as notas "compreende / não compreende".
+- **Atualizar a base (administrador):** envie o arquivo oficial do IBGE (o JSON de
+  servicodados.ibge.gov.br/api/v2/cnae/subclasses ou a planilha "Estrutura Detalhada" de
+  subclasses do CONCLA) ou use "Baixar do IBGE" se o servidor tiver internet. O sistema mostra a
+  **prévia** (novas, alteradas, desativadas, empresas afetadas) e só grava depois que você
+  confirma com um motivo. Modo **completa** desativa o que não vier no arquivo; modo **parcial**
+  só inclui e corrige. Nada é apagado, e cada carga fica no **Registro das cargas** com o SHA-256
+  do arquivo.
+
+### 2.3 Profissionais e sazonalidade (menu Profissionais e sazonalidade)
+
 - **Profissional habilitado:** nome, conselho (CRC, CRA, CORECON, CREA), registro e UF. O texto
   "NOME - CRC/UF REGISTRO" vai para o rodapé do demonstrativo.
 - **Perfis de sazonalidade:** CNAE, 12 fatores (1,00 = mês médio) e a **fonte** dos números

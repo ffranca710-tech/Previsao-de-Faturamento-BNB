@@ -7,10 +7,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 
 from app import biblioteca, cnae
 from app.api.deps import SessaoDep, UsuarioDep, exigir_papel
@@ -19,7 +19,8 @@ from app.calculo.motor import ZERO, distribuir_uniforme
 from app.core.auditoria import definir_contexto
 from app.demonstrativo import servico
 from app.excel.gerador import gerar
-from app.models import SECOES, Demonstrativo, DocumentoGerado, Empresa, Profissional, SazonalidadeCnae, Usuario
+from app.models import (SECOES, Demonstrativo, DocumentoGerado, Empresa, EmpresaCnae, HistoricoAlteracao, Profissional,
+                        SazonalidadeCnae, Usuario)
 from app.validacao.demonstrativo import DemonstrativoInvalido
 
 rotas = APIRouter(tags=["demonstrativos"])
@@ -167,8 +168,48 @@ def _transicao(fn):
 
 
 @rotas.get("/empresas", response_model=list[EmpresaSaida])
-def listar_empresas(sessao: SessaoDep, _: UsuarioDep):
-    return sessao.scalars(select(Empresa).order_by(Empresa.razao_social)).all()
+def listar_empresas(sessao: SessaoDep, _: UsuarioDep, q: str = "", cnae_codigo: str = Query("", alias="cnae"),
+                    incluir_inativas: bool = True):
+    """Pesquisa de empresas por razão social, nome fantasia ou CNPJ/CPF (`q`) e por CNAE principal ou
+    secundário (`cnae`: código completo ou começo dele, como 47 ou 4781)."""
+    consulta = select(Empresa).order_by(Empresa.razao_social)
+    if not incluir_inativas:
+        consulta = consulta.where(Empresa.ativa.is_(True))
+    termo = q.strip()
+    if termo:
+        digitos = "".join(ch for ch in termo if ch.isdigit())
+        filtros = [Empresa.razao_social.ilike(f"%{termo}%"), Empresa.nome_fantasia.ilike(f"%{termo}%")]
+        if digitos:
+            filtros.append(func.replace(func.replace(func.replace(Empresa.documento, ".", ""), "-", ""), "/", "")
+                           .like(f"%{digitos}%"))
+        consulta = consulta.where(or_(*filtros))
+    codigo = "".join(ch for ch in cnae_codigo if ch.isdigit())
+    if codigo:
+        sub = select(EmpresaCnae.empresa_id).where(
+            func.replace(func.replace(EmpresaCnae.codigo, "-", ""), "/", "").like(f"{codigo}%"))
+        consulta = consulta.where(Empresa.id.in_(sub))
+    return sessao.scalars(consulta).unique().all()
+
+
+@rotas.get("/empresas/{empresa_id}/historico")
+def historico_empresa(empresa_id: int, sessao: SessaoDep, _: UsuarioDep):
+    """Histórico do cadastro: a própria empresa, seus CNAEs e representantes, com usuário, data e motivo."""
+    if not sessao.get(Empresa, empresa_id):
+        raise HTTPException(404, "Empresa não encontrada.")
+    filhos = {}
+    for entidade in ("empresa_cnae", "representante"):
+        ids = sessao.scalars(select(HistoricoAlteracao.entidade_id).where(
+            HistoricoAlteracao.entidade == entidade, HistoricoAlteracao.campo == "empresa_id",
+            or_(HistoricoAlteracao.valor_novo == str(empresa_id), HistoricoAlteracao.valor_anterior == str(empresa_id))))
+        filhos[entidade] = set(ids)
+    conds = [and_(HistoricoAlteracao.entidade == "empresa", HistoricoAlteracao.entidade_id == str(empresa_id))]
+    conds += [and_(HistoricoAlteracao.entidade == ent, HistoricoAlteracao.entidade_id.in_(ids))
+              for ent, ids in filhos.items() if ids]
+    regs = sessao.scalars(select(HistoricoAlteracao).where(or_(*conds)).order_by(HistoricoAlteracao.id)).all()
+    nomes = {u.id: u.nome for u in sessao.scalars(select(Usuario))}
+    return [{"entidade": h.entidade, "acao": h.acao, "campo": h.campo, "valor_anterior": h.valor_anterior,
+             "valor_novo": h.valor_novo, "usuario": nomes.get(h.usuario_id), "motivo": h.motivo,
+             "data_hora": h.data_hora} for h in regs if h.campo not in ("id", "empresa_id", "ordem", "criado_em", "atualizado_em")]
 
 
 @rotas.get("/demonstrativos", response_model=list[Resumo])

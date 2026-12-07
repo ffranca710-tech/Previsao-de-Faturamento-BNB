@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 import app.core.auditoria  # noqa: F401
+from app import cnae
+from app.main import VERSAO
 from app.core.seguranca import gerar_hash
 from app.db import Base, criar_engine, obter_sessao
 from app.main import app
@@ -28,6 +30,7 @@ def cliente(tmp_path):
 
     with Sessao() as s:
         s.add(Usuario(nome="Admin", email="admin@exemplo.com.br", senha_hash=gerar_hash(SENHA), papel="admin"))
+        cnae.garantir_tabela(s)      # como na subida da API: a tabela oficial CNAE sempre carregada
         s.commit()
     app.dependency_overrides[obter_sessao] = _sessao
     c = TestClient(app)
@@ -49,7 +52,7 @@ EMPRESA = {"razao_social": "Empresa Exemplo Ltda", "documento": "11444777000161"
 
 def test_saude(cliente):
     r = cliente.get("/saude")
-    assert r.json() == {"status": "ok", "versao": "1.0.0", "modelo_bnb": "02/08/2021", "modelo_presente": True}
+    assert r.json() == {"status": "ok", "versao": VERSAO, "modelo_bnb": "02/08/2021", "modelo_presente": True}
 
 
 def test_login(cliente):
@@ -106,10 +109,14 @@ def test_historico_registra_quem_quando_o_que_e_motivo(cliente):
         "entidade": "empresa", "entidade_id": str(eid), "acao": "alterar", "campo": "razao_social",
         "valor_anterior": "Empresa Exemplo Ltda", "valor_novo": "Empresa Exemplo ME",
         "usuario_id": 1, "motivo": "Alteração contratual", "data_hora": None}
-    # representantes também ficam no histórico
+    # representante sem mudança não é apagado e recriado; removido, fica no histórico
+    with cliente.Sessao() as s:
+        assert {h.acao for h in s.query(HistoricoAlteracao).filter_by(entidade="representante")} == {"criar"}
+    cliente.put(f"/empresas/{eid}", headers=adm, json={**EMPRESA, "representantes": [], "motivo": "Saída do sócio"})
     with cliente.Sessao() as s:
         reps = s.query(HistoricoAlteracao).filter_by(entidade="representante").all()
         assert {h.acao for h in reps} == {"criar", "excluir"}
+        assert {h.motivo for h in reps if h.acao == "excluir"} == {"Saída do sócio"}
 
 
 def test_historico_e_imutavel_e_sem_senha(cliente):

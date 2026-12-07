@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## 1.1.0 · 07/12/2026 · Etapa 1 complementada: empresas e biblioteca CNAE
+- CNAE principal e até 99 secundários por empresa (tabela `empresa_cnae`, chave estrangeira para a
+  tabela oficial), com validação: principal antes de secundário, sem repetição, só código oficial,
+  código desativado só pode ser mantido.
+- Empresa ganhou nome fantasia, observações e situação; edição exige motivo; histórico do
+  cadastro (empresa, CNAEs e representantes) na tela; representante sem mudança não é recriado.
+- Pesquisa de empresas por nome, documento e CNAE (principal ou secundário).
+- Tabela CNAE: categorias oficiais (seção, divisão, grupo, classe), filtros por seção e divisão,
+  pesquisa por atividade econômica (lista de atividades do IBGE), detalhe com notas explicativas.
+- Atualização da base CNAE pelo arquivo oficial do IBGE (JSON da API ou planilha Estrutura
+  Detalhada), com prévia, modo completo/parcial, desativação sem apagar e registro de cada carga.
+- Tela nova "Empresas" e "Tabela CNAE"; cadastro de profissionais e sazonalidade em tela própria.
+- Migração 0003. 200 testes (35 novos), também no PostgreSQL, e teste de ponta a ponta nas telas.
+
 ## 1.0.1 · 07/12/2026 · Formato brasileiro dos valores
 - PDF gerado sempre com ponto no milhar e vírgula nos centavos (269.604,00), qualquer que seja o
   idioma do servidor: o LibreOffice roda com perfil fixo em pt-BR (`app/excel/libreoffice.py`).

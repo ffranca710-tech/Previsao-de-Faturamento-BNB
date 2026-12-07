@@ -23,6 +23,18 @@ oficial, e a contagem final fecha com o total oficial de 1.332 subclasses. As cl
 
 ## Atualizar com o arquivo oficial
 
-Quando houver acesso ao site do IBGE, baixe a estrutura detalhada da CNAE-Subclasses, gere o CSV
-no mesmo formato, compare com o atual (`git diff`), atualize o `.sha256` e reinicie a API:
-a importação é idempotente e só altera o que mudou.
+Pela tela **Tabela CNAE > Atualização da base** (só administrador), sem mexer no repositório:
+
+1. Baixe o arquivo oficial num computador com internet:
+   - JSON da API do IBGE: https://servicodados.ibge.gov.br/api/v2/cnae/subclasses (recomendado:
+     traz também a lista de atividades e as notas explicativas, que melhoram a pesquisa); ou
+   - planilha "CNAE Subclasses 2.3 - Estrutura Detalhada" (.xlsx) do CONCLA.
+   Se o servidor tiver internet, o botão "Baixar do IBGE" faz isso direto.
+2. Envie o arquivo e confira a prévia (novas, alteradas, desativadas e empresas afetadas).
+3. Confirme com o motivo. A carga fica registrada em `cnae_atualizacao` com o SHA-256 do arquivo.
+
+Regras: subclasse que sai da tabela fica **desativada**, nunca apagada; diferença só de maiúsculas
+ou acentos não conta como alteração (a API publica em caixa alta); modo completo exige mais de
+1.000 subclasses no arquivo, para um arquivo parcial não desativar a tabela inteira por engano.
+
+Este CSV continua sendo a carga inicial de uma instalação nova.

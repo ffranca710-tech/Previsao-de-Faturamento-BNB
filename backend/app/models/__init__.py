@@ -62,9 +62,20 @@ class Empresa(Base):
     municipio: Mapped[str] = mapped_column(String(120))
     uf: Mapped[str] = mapped_column(String(2))
     codigo_municipio_ibge: Mapped[str | None] = mapped_column(String(7))
-    cnae_principal: Mapped[str | None] = mapped_column(String(9))
+    cnae_principal: Mapped[str | None] = mapped_column(String(9))       # espelho do CNAE principal de `cnaes`
+    nome_fantasia: Mapped[str | None] = mapped_column(String(200))
+    observacoes: Mapped[str | None] = mapped_column(Text)
+    ativa: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    criado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora)
+    atualizado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=agora, onupdate=agora)
     representantes: Mapped[list[Representante]] = relationship(
         back_populates="empresa", cascade="all, delete-orphan", order_by="Representante.ordem")
+    cnaes: Mapped[list[EmpresaCnae]] = relationship(
+        back_populates="empresa", cascade="all, delete-orphan", order_by="EmpresaCnae.ordem")
+
+    @property
+    def cnaes_secundarios(self) -> list[str]:
+        return [c.codigo for c in self.cnaes if c.tipo == "secundario"]
 
     @property
     def municipio_uf(self) -> str:
@@ -81,6 +92,29 @@ class Representante(Base):
     empresa: Mapped[Empresa] = relationship(back_populates="representantes")
     __table_args__ = (CheckConstraint("ordem between 1 and 5", name="ck_representante_ordem"),
                       UniqueConstraint("empresa_id", "ordem"))
+
+
+class EmpresaCnae(Base):
+    """CNAEs da empresa: exatamente um principal (ordem 0) e até 99 secundários, como no CNPJ."""
+    __tablename__ = "empresa_cnae"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresa.id", ondelete="CASCADE"), index=True)
+    codigo: Mapped[str] = mapped_column(ForeignKey("cnae_subclasse.codigo"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10))
+    ordem: Mapped[int] = mapped_column(Integer)
+    empresa: Mapped[Empresa] = relationship(back_populates="cnaes")
+    subclasse: Mapped[CnaeSubclasse] = relationship(lazy="joined")
+
+    @property
+    def descricao(self) -> str | None:
+        return self.subclasse.descricao if self.subclasse else None
+
+    @property
+    def ativo(self) -> bool:
+        return bool(self.subclasse.ativo) if self.subclasse else False
+    __table_args__ = (CheckConstraint("tipo in ('principal','secundario')", name="ck_empresa_cnae_tipo"),
+                      CheckConstraint("ordem between 0 and 99", name="ck_empresa_cnae_ordem"),
+                      UniqueConstraint("empresa_id", "codigo"))
 
 
 class Demonstrativo(Base):
@@ -178,6 +212,31 @@ class CnaeSubclasse(Base):
     divisao_descricao: Mapped[str | None] = mapped_column(String(300))
     secao_descricao: Mapped[str | None] = mapped_column(String(300))
     busca: Mapped[str | None] = mapped_column(Text)     # código + descrições em minúsculas e sem acento
+    atividades: Mapped[list | None] = mapped_column(JSON)        # lista de atividades do IBGE (quando o arquivo traz)
+    observacoes: Mapped[list | None] = mapped_column(JSON)       # notas "compreende / não compreende"
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+
+
+class CnaeAtualizacao(Base):
+    """Registro de cada carga ou atualização da tabela CNAE: origem, hash do arquivo e o que mudou."""
+    __tablename__ = "cnae_atualizacao"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    data_hora: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
+    origem: Mapped[str] = mapped_column(String(20))           # tabela_inicial | arquivo | ibge_api
+    nome_arquivo: Mapped[str | None] = mapped_column(String(255))
+    formato: Mapped[str] = mapped_column(String(20))          # csv | ibge_json | ibge_xlsx
+    sha256: Mapped[str] = mapped_column(String(64))
+    versao_tabela: Mapped[str] = mapped_column(String(10))
+    modo: Mapped[str] = mapped_column(String(10))             # completa | parcial
+    total: Mapped[int] = mapped_column(Integer)
+    novos: Mapped[int] = mapped_column(Integer)
+    alterados: Mapped[int] = mapped_column(Integer)
+    desativados: Mapped[int] = mapped_column(Integer)
+    reativados: Mapped[int] = mapped_column(Integer)
+    enriquecidos: Mapped[int] = mapped_column(Integer)
+    detalhe: Mapped[dict | None] = mapped_column(JSON)        # códigos e campos alterados (auditoria)
+    motivo: Mapped[str | None] = mapped_column(Text)
 
 
 class ModeloJustificativa(Base):

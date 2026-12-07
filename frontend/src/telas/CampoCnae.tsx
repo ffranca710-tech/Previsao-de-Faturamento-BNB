@@ -32,13 +32,15 @@ export default function CampoCnae({ valor, aoMudar, desabilitado, rotulo = 'CNAE
       </label>
       {opcoes.length > 0 && <ul className="opcoes-cnae" role="listbox">
         {opcoes.map((c) => <li key={c.codigo} role="option" aria-selected={false} onClick={() => escolher(c)}>
-          <strong>{c.codigo}</strong> {c.descricao}<br /><span className="suave">{c.divisao_descricao}</span></li>)}
+          <strong>{c.codigo}</strong> {c.descricao}<br /><span className="suave">{c.atividade_encontrada
+            ? `Atividade: ${c.atividade_encontrada.toLowerCase()}` : c.divisao_descricao}</span></li>)}
       </ul>}
       {atual
         ? <p className="cnae-escolhido"><strong>{atual.codigo}</strong> · {atual.descricao}
           <span className="suave"> · Seção {atual.secao}: {atual.secao_descricao?.toLowerCase()}</span>
+          {atual.ativo === false && <span className="aviso"> · desativada na tabela oficial atual</span>}
           {!desabilitado && <button type="button" className="link remover" onClick={() => { setAtual(null); aoMudar('') }}>remover</button>}</p>
-        : valor ? <p className="aviso">{valor} não encontrado na tabela CNAE 2.3.</p> : null}
+        : valor ? <p className="aviso">{valor} não encontrado na tabela CNAE.</p> : null}
     </div>
   )
 }

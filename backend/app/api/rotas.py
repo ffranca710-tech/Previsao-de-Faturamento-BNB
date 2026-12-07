@@ -14,7 +14,7 @@ from app.api.schemas import (EmpresaEntrada, EmpresaSaida, HistoricoSaida, Profi
 from app import cnae
 from app.core.auditoria import definir_contexto
 from app.core.seguranca import conferir_senha, criar_token, gerar_hash, tentativas
-from app.models import Empresa, HistoricoAlteracao, Profissional, Representante, Usuario
+from app.models import Empresa, EmpresaCnae, HistoricoAlteracao, Profissional, Representante, Usuario
 from app.validacao.documentos import tipo_documento
 
 auth = APIRouter(prefix="/auth", tags=["autenticação"])
@@ -109,17 +109,55 @@ def listar_profissionais(sessao: SessaoDep, _: UsuarioDep):
     return sessao.scalars(select(Profissional).order_by(Profissional.nome)).all()
 
 
+def _conferir_cnaes(sessao, empresa: Empresa, dados: EmpresaEntrada) -> list[tuple[str, str]]:
+    """Regras dos CNAEs da empresa. Devolve [(codigo, tipo)] na ordem: principal, secundários."""
+    sec = dados.cnaes_secundarios
+    if sec and not dados.cnae_principal:
+        raise HTTPException(422, "Informe o CNAE principal antes dos secundários.")
+    if dados.cnae_principal in sec:
+        raise HTTPException(422, f"O CNAE {dados.cnae_principal} já é o principal; não repita como secundário.")
+    repetidos = sorted({c for c in sec if sec.count(c) > 1})
+    if repetidos:
+        raise HTTPException(422, f"CNAE secundário repetido: {', '.join(repetidos)}.")
+    ja_tinha = {c.codigo for c in empresa.cnaes}
+    for c in ([dados.cnae_principal] if dados.cnae_principal else []) + sec:
+        if not cnae.codigo_valido(sessao, c):
+            raise HTTPException(422, f"CNAE {c} não existe na tabela oficial CNAE.")
+        # Código que saiu da tabela oficial: a empresa pode mantê-lo, mas não incluí-lo de novo.
+        if c not in ja_tinha and not cnae.codigo_valido(sessao, c, exigir_ativo=True):
+            raise HTTPException(422, f"CNAE {c} foi desativado na última atualização da tabela oficial.")
+    return ([(dados.cnae_principal, "principal")] if dados.cnae_principal else []) + [(c, "secundario") for c in sec]
+
+
 def _aplicar(sessao, empresa: Empresa, dados: EmpresaEntrada):
+    lista = _conferir_cnaes(sessao, empresa, dados)
     empresa.razao_social = dados.razao_social.strip()
+    empresa.nome_fantasia = (dados.nome_fantasia or "").strip() or None
     empresa.documento = dados.documento
     empresa.tipo_documento = tipo_documento(dados.documento)
     empresa.municipio = dados.municipio.strip()
     empresa.uf = dados.uf
-    if not cnae.codigo_valido(sessao, dados.cnae_principal):
-        raise HTTPException(422, f"CNAE {dados.cnae_principal} não existe na tabela oficial CNAE 2.3.")
+    empresa.observacoes = (dados.observacoes or "").strip() or None
+    empresa.ativa = dados.ativa
     empresa.cnae_principal = dados.cnae_principal
-    empresa.representantes = [Representante(nome=r.nome.strip(), cpf=r.cpf, ordem=i)
-                              for i, r in enumerate(dados.representantes, start=1)]
+    # Só mexe nas linhas que mudaram: o histórico registra exatamente o que entrou e o que saiu.
+    atuais = {c.codigo: c for c in empresa.cnaes}
+    novos = {cod for cod, _ in lista}
+    for cod in set(atuais) - novos:
+        empresa.cnaes.remove(atuais[cod])
+    sessao.flush()
+    for ordem, (cod, tipo) in enumerate(lista):
+        linha = atuais.get(cod)
+        if linha is None:
+            empresa.cnaes.append(EmpresaCnae(codigo=cod, tipo=tipo, ordem=ordem))
+        else:
+            linha.tipo, linha.ordem = tipo, ordem
+    empresa.cnaes.sort(key=lambda c: c.ordem)
+    novos_reps = [(r.nome.strip(), r.cpf) for r in dados.representantes]
+    if [(r.nome, r.cpf) for r in empresa.representantes] != novos_reps:   # só troca se mudou (histórico limpo)
+        empresa.representantes.clear()
+        sessao.flush()
+        empresa.representantes = [Representante(nome=n, cpf=c, ordem=i) for i, (n, c) in enumerate(novos_reps, start=1)]
 
 
 @api.post("/empresas", response_model=EmpresaSaida, status_code=201)
@@ -141,8 +179,8 @@ def alterar_empresa(empresa_id: int, dados: EmpresaEntrada, sessao: SessaoDep, _
     if not e:
         raise HTTPException(404, "Empresa não encontrada.")
     definir_contexto(sessao, motivo=dados.motivo)
-    e.representantes.clear()
-    sessao.flush()
+    if not dados.motivo or len(dados.motivo.strip()) < 3:
+        raise HTTPException(422, "Informe o motivo da alteração (fica no histórico da empresa).")
     _aplicar(sessao, e, dados)
     sessao.commit()
     return e
