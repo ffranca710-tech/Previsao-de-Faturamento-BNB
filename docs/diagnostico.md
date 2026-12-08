@@ -11,7 +11,7 @@ https://claude.ai/artifact/5DVt4HQ7V6iMhyQRqFLq4c
 3. Bloquear a emissão quando a soma dos 12 meses diferir do total dos produtos, salvo motivo registrado.
 4. Rodar localmente em Docker, pronto para servidor.
 5. Sazonalidade só com fatores cadastrados e aprovados, com fonte.
-6. K11 mantém o formato do modelo no arquivo; a tela mostra dd/mm/aaaa.
+6. K11 mantém o formato do modelo no arquivo; a tela mostra dd/mm/aaaa. Atualização em 08/12/2026: Fernando autorizou imprimir K11 em dia/mês/ano (registro em `formatos_autorizados` do mapa de células).
 7. IA pela API do Claude, sem enviar CPF, sempre como rascunho.
 8. Código em repositório privado no GitHub.
 

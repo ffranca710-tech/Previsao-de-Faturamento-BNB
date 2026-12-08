@@ -203,6 +203,16 @@
     "Botões 'Imprimir', 'Limpar Campos' e 'Imprimir (em branco)' na linha 1, fora da área de impressão.",
     "Nome definido CmbAgencia, vínculo externo órfão para [1]Senha!$C$5, sem uso em fórmulas."
   ],
-  "impressao_digital_institucional": "70ab9799718a60b58df5516eda761da74aacd98a40a9cdb5b0599ec8162b9583",
-  "conteudo_institucional": "Tudo fora das células de entrada: títulos, declaração, observações, rótulos, fórmulas, estilos e impressão. Muda só com autorização de administrador."
+  "impressao_digital_institucional": "fcdc3b6fb28aaa1ebda6d49cf7b38b511e1b9fa21e4696f3a3dd8249446aba42",
+  "conteudo_institucional": "Tudo fora das células de entrada: títulos, declaração, observações, rótulos, fórmulas, estilos e impressão. Muda só com autorização de administrador.",
+  "formatos_autorizados": [
+    {
+      "celula": "K11",
+      "original": "[$-409]m/d/yyyy",
+      "corrigido": "dd/mm/yyyy",
+      "motivo": "Data do demonstrativo impressa no padrão brasileiro (dia/mês/ano). No modelo saía mês/dia/ano (8 de dezembro de 2026 = 12/8/2026).",
+      "autorizado_por": "Fernando França",
+      "autorizado_em": "2026-12-08"
+    }
+  ]
 }

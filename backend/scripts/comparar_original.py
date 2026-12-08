@@ -50,10 +50,12 @@ def _png(pdf: Path) -> Image.Image:
     return Image.open(f"{saida}.png").convert("RGB")
 
 
-def _imprimir_como_macro(xlsx: Path, destino: Path) -> Path:
+def _imprimir_como_macro(xlsx: Path, destino: Path, aplicar_formatos: bool = False) -> Path:
     """Aplica a regra da macro Impr_Dem (oculta linhas com indicador 0 na coluna B e sempre 46-53)."""
     wb = openpyxl.load_workbook(xlsx)
     ws = wb[MAPA.aba]
+    if aplicar_formatos:
+        MAPA.aplicar_formatos_autorizados(ws)
     ind = recalcular(xlsx, [f"B{r}" for r in range(15, 91)], MAPA.aba)
     for r in range(15, 91):
         ws.row_dimensions[r].hidden = ind[f"B{r}"] in (0, None, "") or 46 <= r <= 53
@@ -137,16 +139,21 @@ def main(original_xls: Path, saida: Path):
         # 2. Preenchido com os dados do exemplo do próprio arquivo do BNB (sem salvar imagens).
         from tests.test_fidelidade_visual import _dados_do_original
         dados = _dados_do_original(openpyxl.load_workbook(orig, data_only=True)[MAPA.aba])
-        ref = _png(_pdf(_imprimir_como_macro(orig, tmp / "ref.xlsx"), tmp))
+        ref_macro = _png(_pdf(_imprimir_como_macro(orig, tmp / "ref_macro.xlsx"), tmp))
+        ref = _png(_pdf(_imprimir_como_macro(orig, tmp / "ref.xlsx", aplicar_formatos=True), tmp))
         ger = gerar(dados, tmp / "g", formatos=("pdf",), validar_antes=False)
         gpng = _png(ger.arquivos["pdf"].caminho)
         _, n2 = _diferenca(ref, gpng)
+        _, n2_data = _diferenca(ref_macro, gpng)
         (saida / "comparacao-preenchida.txt").write_text(
             "Mesmos dados do exemplo que vem na planilha do BNB, impressos pela regra da macro Impr_Dem (original)\n"
             "e pelo gerador do sistema. Imagens não salvas: o exemplo tem dados de cliente.\n"
             f"Tamanho da página: {ref.width}x{ref.height} px a {DPI} dpi ({ref.width * ref.height} pixels)\n"
-            f"Pixels diferentes: {n2}\nLinhas ocultas pelo gerador: {ger.linhas_ocultas}\n", encoding="utf-8")
-        relatorio.append(f"Preenchido (dados do exemplo BNB): pixels diferentes = {n2} de {ref.width * ref.height}")
+            f"Pixels diferentes, com a data K11 em dia/mês/ano (formato autorizado em 08/12/2026): {n2}\n"
+            f"Pixels diferentes contra a impressão do original sem essa mudança: {n2_data} (só a data K11)\n"
+            f"Linhas ocultas pelo gerador: {ger.linhas_ocultas}\n", encoding="utf-8")
+        relatorio.append(f"Preenchido (dados do exemplo BNB): pixels diferentes = {n2} de {ref.width * ref.height}; "
+                         f"sem a mudança autorizada da data: {n2_data}")
 
         # 3 e 4. Exemplo fictício: original e retificadora.
         imgs = {}
@@ -172,6 +179,9 @@ def main(original_xls: Path, saida: Path):
         correcoes = {c['celula']: c for c in MAPA.dados['correcoes_aplicadas']}
         linhas += ["", "Correções aprovadas no diagnóstico (coluna B, fora da área impressa):"]
         linhas += [f"  - {k}: {v['original']} -> {v['corrigido']} ({v['motivo']})" for k, v in correcoes.items()]
+        linhas += ["", "Formatos autorizados pelo responsável:"]
+        linhas += [f"  - {k}: {v['original']} -> {v['corrigido']} ({v['motivo']} Autorizado por {v['autorizado_por']} "
+                   f"em {v['autorizado_em']}.)" for k, v in MAPA.formatos_autorizados().items()]
         (saida / "comparacao-celulas.txt").write_text("\n".join(linhas) + "\n", encoding="utf-8")
         relatorio.append(f"Célula a célula: {len(difs)} diferença(s): {', '.join(difs) or 'nenhuma'}")
     (saida / "resumo.json").write_text(json.dumps(relatorio, ensure_ascii=False, indent=1), encoding="utf-8")

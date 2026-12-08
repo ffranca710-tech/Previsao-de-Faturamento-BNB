@@ -262,6 +262,7 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Modelo BNB' }).click()
   await expect(page.getByText('Conteúdo institucional íntegro')).toBeVisible()
   await expect(page.locator('.modelo-bnb')).toContainText('Declaro(amos), por este meio')
+  await expect(page.locator('.modelo-bnb')).toContainText('Autorizado por Fernando França em 08/12/2026')
   await expect(page.getByRole('button', { name: 'Autorizar conteúdo atual' })).toHaveCount(0)
   await foto('7b-modelo-bnb')
 

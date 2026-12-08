@@ -38,6 +38,14 @@ class MapaCelulas:
     def correcoes(self) -> dict[str, dict]:
         return {c["celula"]: c for c in self.dados["correcoes_aplicadas"]}
 
+    def formatos_autorizados(self) -> dict[str, dict]:
+        """Mudanças de formato de célula autorizadas pelo responsável (registro no mapa)."""
+        return {c["celula"]: c for c in self.dados.get("formatos_autorizados", [])}
+
+    def aplicar_formatos_autorizados(self, ws):
+        for ref, f in self.formatos_autorizados().items():
+            ws[ref].number_format = f["corrigido"]
+
 
 @lru_cache
 def carregar_mapa(versao: str = VERSAO_PADRAO) -> MapaCelulas:

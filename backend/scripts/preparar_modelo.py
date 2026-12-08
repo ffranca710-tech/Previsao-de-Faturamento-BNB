@@ -77,6 +77,11 @@ def preparar(original: Path) -> dict:
             if corr.get("estilo_de"):
                 ws[ref]._style = copy(ws[corr["estilo_de"]]._style)
 
+        for ref, fmt in mapa.formatos_autorizados().items():
+            if ws[ref].number_format != fmt["original"]:
+                raise RuntimeError(f"{ref}: formato esperado {fmt['original']!r}, encontrado {ws[ref].number_format!r}")
+        mapa.aplicar_formatos_autorizados(ws)
+
         if "CmbAgencia" in wb.defined_names:
             del wb.defined_names["CmbAgencia"]
         wb._external_links = []

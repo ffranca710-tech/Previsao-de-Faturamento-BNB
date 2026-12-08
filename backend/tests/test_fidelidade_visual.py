@@ -51,6 +51,7 @@ def test_pdf_gerado_igual_ao_original_impresso_pela_macro(original_xls, tmp_path
     indicadores = recalcular(ref_xlsx, [f"B{r}" for r in range(15, 91)], MAPA.aba)
     for r in range(15, 91):  # reimplementação independente do laço da macro
         ws.row_dimensions[r].hidden = indicadores[f"B{r}"] in (0, None, "") or 46 <= r <= 53
+    MAPA.aplicar_formatos_autorizados(ws)   # única mudança visual autorizada: data K11 em dia/mês/ano
     ref_impressa = tmp_path / "referencia.xlsx"
     wb.save(ref_impressa)
     with tempfile.TemporaryDirectory() as perfil:

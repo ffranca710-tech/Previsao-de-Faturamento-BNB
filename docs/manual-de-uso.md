@@ -157,8 +157,8 @@ original e seus arquivos continuam guardados.
 Títulos, declaração, observações, rótulos, fórmulas, campos de local/data e de assinatura são do
 modelo do BNB e o sistema não os altera: ele só escreve nas células de preenchimento e confere, em
 cada documento, célula a célula, se o resto continua igual ao modelo. O menu **Modelo BNB** mostra
-esses textos, as 3 correções aprovadas no diagnóstico (coluna B, fora da área impressa) e a situação
-do modelo. Se o arquivo do modelo for trocado ou editado (por exemplo, uma nova versão do banco),
+esses textos, as 3 correções aprovadas no diagnóstico (coluna B, fora da área impressa), o formato
+de data autorizado (K11 em dia/mês/ano, autorizado em 08/12/2026) e a situação do modelo. Se o arquivo do modelo for trocado ou editado (por exemplo, uma nova versão do banco),
 nenhum documento é gerado até um **administrador** conferir as diferenças listadas e clicar em
 **Autorizar conteúdo atual**, com o motivo. A autorização fica registrada com nome e data.
 

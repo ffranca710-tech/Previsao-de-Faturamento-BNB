@@ -39,6 +39,7 @@ def test_estrutura_identica(ass_original, ass_modelo, parte):
 
 def test_celulas_identicas_exceto_correcoes(ass_original, ass_modelo):
     correcoes = MAPA.correcoes()
+    formatos = MAPA.formatos_autorizados()
     diferencas = []
     for ref, orig in ass_original["celulas"].items():
         mod = ass_modelo["celulas"][ref]
@@ -48,6 +49,9 @@ def test_celulas_identicas_exceto_correcoes(ass_original, ass_modelo):
             orig, mod = {**orig, "valor": None}, {**mod, "valor": None}
             if correcoes[ref].get("estilo_de"):  # estilo copiado da célula irmã
                 orig = {**ass_original["celulas"][correcoes[ref]["estilo_de"]], "valor": None}
+        if ref in formatos:  # formato autorizado pelo responsável (registrado no mapa)
+            assert orig["fmt"] == formatos[ref]["original"] and mod["fmt"] == formatos[ref]["corrigido"]
+            orig = {**orig, "fmt": mod["fmt"]}
         if orig != mod:
             diferencas.append(ref)
     assert diferencas == []

@@ -35,6 +35,7 @@ export type SituacaoModelo = {
   versao: string; impressao_referencia: string; impressao_atual: string; integro: boolean; autorizado: boolean; diferencas: string[]
   textos: { celula: string; texto: string; formula: boolean }[]
   correcoes: { celula: string; original: string | null; corrigido: string; motivo: string }[]; removidos: string[]
+  formatos: { celula: string; original: string; corrigido: string; motivo: string; autorizado_por: string; autorizado_em: string }[]
   autorizacoes: { impressao_digital: string; motivo: string; autorizado_por: string | null; autorizado_em: string; diferencas: string[] }[]
 }
 export type Versao = {

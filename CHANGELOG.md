@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.4.1 · 08/12/2026 · Data do demonstrativo em dia/mês/ano
+- K11 (data do demonstrativo) passa a ser impressa como dia/mês/ano (08/12/2026); no modelo do BNB
+  saía mês/dia/ano (12/8/2026). Mudança de formato autorizada por Fernando França em 08/12/2026,
+  registrada em `formatos_autorizados` do mapa de células e mostrada no menu Modelo BNB.
+  A data por extenso do local/data (J76) não mudou.
+
 ## 1.4.0 · 08/12/2026 · Etapa 4 complementada: gerador integrado do demonstrativo
 - Composição do documento: cada parte do documento do BNB ligada à sua origem (cadastro, CNAE,
   produtos, método e cenário da projeção com premissas, justificativas com origem, nível e

@@ -31,6 +31,8 @@ export default function ModeloBNB({ eu }: { eu: Usuario | null }) {
         <tbody>{s.textos.map((t) => <tr key={t.celula}><td>{t.celula}</td><td>{t.formula ? <code>{t.texto}</code> : t.texto}</td></tr>)}</tbody></table>
       <h4>Correções aprovadas no diagnóstico</h4>
       <ul>{s.correcoes.map((c) => <li key={c.celula}><strong>{c.celula}</strong>: {c.original ?? '(vazia)'} → <code>{c.corrigido}</code>. {c.motivo}</li>)}</ul>
+      {s.formatos.length > 0 && <><h4>Formatos autorizados pelo responsável</h4>
+        <ul>{s.formatos.map((f) => <li key={f.celula}><strong>{f.celula}</strong>: <code>{f.original}</code> → <code>{f.corrigido}</code>. {f.motivo} Autorizado por {f.autorizado_por} em {f.autorizado_em.split('-').reverse().join('/')}.</li>)}</ul></>}
       <h4>Removido na conversão (fora da área impressa)</h4>
       <ul>{s.removidos.map((r) => <li key={r}>{r}</li>)}</ul>
       {s.autorizacoes.length > 0 && <><h4>Autorizações</h4>

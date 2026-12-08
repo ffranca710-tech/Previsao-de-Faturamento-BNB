@@ -376,7 +376,8 @@ def _situacao_modelo(sessao, resumida: bool = False) -> dict:
     nomes = {x.id: x.nome for x in sessao.scalars(select(Usuario))}
     saida.update({
         "textos": institucional.textos_institucionais(mapa),
-        "correcoes": mapa.dados["correcoes_aplicadas"], "removidos": mapa.dados["removidos_na_conversao"],
+        "correcoes": mapa.dados["correcoes_aplicadas"], "formatos": mapa.dados.get("formatos_autorizados", []),
+        "removidos": mapa.dados["removidos_na_conversao"],
         "autorizacoes": [{"impressao_digital": a.impressao_digital, "motivo": a.motivo, "autorizado_por": nomes.get(a.autorizado_por),
                           "autorizado_em": a.autorizado_em, "diferencas": a.diferencas} for a in autorizacoes]})
     return saida
