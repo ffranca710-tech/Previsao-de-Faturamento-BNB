@@ -5,11 +5,11 @@ import { moeda } from '../formato'
 export const CORES_CENARIO: Record<string, string> = { realista: '#257de0', conservador: '#f47230', otimista: '#00b894' }
 const L = 680, A = 230, ESQ = 64, DIR = 150, TOPO = 14, BASE = 30
 
-function escala(maximo: number) {
+function escala(maximo: number, inteiro = false) {
   if (maximo <= 0) return { topo: 1, passos: [0, 1] }
-  const bruto = maximo / 4
+  const bruto = inteiro ? Math.max(1, maximo / 4) : maximo / 4
   const p10 = 10 ** Math.floor(Math.log10(bruto))
-  const passo = [1, 2, 2.5, 5, 10].map((m) => m * p10).find((x) => x >= bruto) ?? bruto
+  const passo = (inteiro ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10]).map((m) => m * p10).find((x) => x >= bruto) ?? bruto
   const topo = Math.ceil(maximo / passo) * passo
   return { topo, passos: Array.from({ length: Math.round(topo / passo) + 1 }, (_, i) => i * passo) }
 }
@@ -74,5 +74,49 @@ export function Linhas({ series, titulo }: { series: Serie[]; titulo: string }) 
       </g>)}
       {fins.map(({ i, y: yy }) => <text key={i} x={L - DIR + 8} y={yy + 4} className="rotulo-fim">{series[i].nome.replace(" (perfil aprovado)", "")}</text>)}
     </svg>
+  </figure>
+}
+
+/** Barras com rótulos livres (ex.: meses do calendário no Painel). Valores em R$ ou em quantidade. */
+export function Barras({ rotulos, valores, titulo, unidade = 'moeda', cor = '#257de0' }:
+  { rotulos: string[]; valores: (string | number)[]; titulo: string; unidade?: 'moeda' | 'quantidade'; cor?: string }) {
+  const n = valores.map(Number)
+  const { topo, passos } = escala(Math.max(...n, 0), unidade === 'quantidade')
+  const dir = 16
+  const y = (v: number) => TOPO + (A - TOPO - BASE) * (1 - v / topo)
+  const largura = (L - ESQ - dir) / Math.max(n.length, 1)
+  const texto = (i: number) => unidade === 'moeda' ? `R$ ${moeda(String(valores[i]))}` : `${n[i]}`
+  return <figure className="grafico">
+    <figcaption>{titulo}</figcaption>
+    <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={titulo}>
+      <g className="eixos">
+        {passos.map((p) => <g key={p}>
+          <line x1={ESQ} x2={L - dir} y1={y(p)} y2={y(p)} stroke={p === 0 ? '#999' : '#e4e4e4'} strokeWidth={1} />
+          <text x={ESQ - 6} y={y(p) + 4} textAnchor="end">{unidade === 'moeda' ? curto(p) : p.toLocaleString('pt-BR')}</text></g>)}
+        {rotulos.map((r, i) => <text key={i} x={ESQ + (i + 0.5) * largura} y={A - BASE + 16} textAnchor="middle">{r}</text>)}
+      </g>
+      {n.map((v, i) => {
+        const w = Math.min(largura - 6, 48), x = ESQ + i * largura + (largura - w) / 2, y0 = y(0), y1 = y(v), r = Math.min(4, (y0 - y1) / 2, w / 2)
+        const caminho = v <= 0 ? '' : `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${y0} Z`
+        return <g key={i} className="marca">
+          <rect x={ESQ + i * largura} y={TOPO} width={largura} height={A - TOPO - BASE} fill="transparent">
+            <title>{`${rotulos[i]}: ${texto(i)}`}</title></rect>
+          {caminho && <path d={caminho} fill={cor} pointerEvents="none" />}
+        </g>
+      })}
+    </svg>
+  </figure>
+}
+
+/** Barras horizontais de contagem (distribuições do Painel), com o número escrito ao lado. */
+export function Distribuicao({ itens, titulo }: { itens: { nome: string; quantidade: number }[]; titulo: string }) {
+  const max = Math.max(1, ...itens.map((x) => x.quantidade))
+  return <figure className="distribuicao">
+    <figcaption>{titulo}</figcaption>
+    {!itens.length ? <p className="suave">Sem dados ainda.</p> :
+      <table><tbody>{itens.map((x) => <tr key={x.nome}>
+        <th scope="row">{x.nome}</th>
+        <td className="trilho">{x.quantidade > 0 && <span style={{ width: `${(100 * x.quantidade) / max}%` }} />}</td>
+        <td className="num">{x.quantidade.toLocaleString('pt-BR')}</td></tr>)}</tbody></table>}
   </figure>
 }

@@ -1,6 +1,6 @@
 # Manual de uso
 
-Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 1.0.0. Gera o Demonstrativo
+Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 2.0.0. Gera o Demonstrativo
 de Receitas Projetadas no modelo do Banco do Nordeste (versão 02/08/2021), em Excel e PDF.
 
 ## 1. Primeiro acesso
@@ -10,11 +10,31 @@ de Receitas Projetadas no modelo do Banco do Nordeste (versão 02/08/2021), em E
 2. Em **Usuários**, troque a senha do administrador e crie os usuários da equipe:
    - **Contador:** preenche, aplica projeções, gera textos e emite.
    - **Revisor:** aprova textos, modelos da biblioteca e perfis de sazonalidade; não edita.
-   - **Administrador:** tudo, inclusive usuários.
+   - **Administrador:** tudo, inclusive usuários, Modelo BNB e cópias de segurança.
 3. Em **Biblioteca**, revise e aprove os modelos de texto iniciais que forem úteis (eles vêm como
    rascunho e só aparecem nos demonstrativos depois de aprovados).
 
 Cinco senhas erradas seguidas bloqueiam o login por 15 minutos.
+
+### 1.1 Painel (tela inicial)
+
+Depois do login abre o **Painel**, com os números do sistema inteiro, lidos do banco (nada é estimado):
+
+- **Empresas cadastradas:** ativas, inativas e quantas já têm demonstrativo.
+- **Demonstrativos:** total, emitidos e retificadoras; situação de cada um (rascunho, em revisão,
+  aprovado, emitido).
+- **Documentos emitidos:** arquivos gerados (XLSX, PDF, XLS), versões emitidas e quantos arquivos
+  passaram na conferência.
+- **Receita projetada:** soma dos 12 meses da **versão atual** de cada demonstrativo (a retificadora
+  substitui a original), dos emitidos e de todos; média e maior valor.
+- **Gráficos:** receita projetada por mês do calendário (quando a projeção tem mês de início; sem ele,
+  por mês 1 a 12 do demonstrativo) e emissões por mês nos últimos 12 meses. Passe o mouse numa barra
+  para ver o valor exato.
+- **Indicadores:** método de projeção, cenário aplicado, origem e nível das justificativas, arquivos
+  por formato, uso da IA (rascunhos e tokens) e atividades (CNAE) mais frequentes.
+- **Últimas emissões** (clique para abrir o demonstrativo) e **atividade recente** (quem fez o quê).
+
+A lista de demonstrativos fica no menu **Demonstrativos**.
 
 ## 2. Cadastros
 
@@ -32,6 +52,10 @@ Cinco senhas erradas seguidas bloqueiam o login por 15 minutos.
 - **Editar:** clique em Editar, mude o que precisar e informe o **motivo**. O quadro
   **Histórico do cadastro** mostra cada inclusão, alteração e exclusão (empresa, CNAEs e
   representantes) com data, usuário, valor anterior, valor novo e motivo.
+- **Demonstrativos, versões e documentos:** ao editar uma empresa aparece o histórico dos seus
+  demonstrativos: cada versão (original e retificadoras) com data, atividade, receita de 12 meses,
+  quem criou, quantas alterações foram registradas e os arquivos emitidos. Clique em XLSX, PDF ou XLS
+  para baixar o arquivo daquela versão (o ✓ indica arquivo conferido; o SHA-256 aparece ao passar o mouse).
 
 ### 2.2 Tabela CNAE (menu Tabela CNAE)
 
@@ -187,12 +211,19 @@ cadastro ({{municipio_uf}}, {{atividade}}...), campos dos dados informados no de
 [preencher: ]. Campo sem dado no demonstrativo vira lacuna automaticamente. Todo modelo nasce em rascunho; alterar gera nova versão, que precisa de
 nova aprovação. Modelos fora de uso podem ser arquivados.
 
-## 6. Cópia de segurança
-Na pasta da instalação:
-- `./scripts/backup.sh` grava o banco e os documentos emitidos em `./backups`, com SHA-256.
-- `./scripts/restaurar.sh <banco.dump> <documentos.tar.gz>` restaura (pede confirmação e substitui os dados atuais).
+## 6. Cópias de segurança (menu Cópias de segurança, só administrador)
 
-Recomendação: backup diário guardado fora do servidor.
+- **Fazer cópia agora:** guarda o banco inteiro e os arquivos emitidos num `.zip` conferido por SHA-256.
+  Informe um motivo, se quiser (ex.: "antes de atualizar").
+- O sistema também faz **cópias automáticas** (padrão: uma por dia, mantendo as 14 mais recentes).
+- **Baixar:** guarde cópias fora do computador do sistema. **Conferir:** verifica se a cópia está íntegra.
+  **Enviar cópia (.zip):** traz uma cópia de outro computador.
+- **Restaurar:** volta o sistema inteiro ao estado da cópia. Informe o motivo e digite `RESTAURAR`.
+  Antes, o sistema guarda sozinho o estado atual numa cópia "Antes de restaurar" (restaure-a para
+  desfazer). Depois, entre de novo. A restauração fica no histórico e na atividade recente do Painel.
+
+O administrador do servidor tem também os scripts `scripts/backup.sh` e `scripts/restaurar.sh`
+(veja o Manual de manutenção).
 
 ## 7. Dúvidas frequentes
 - **O botão de IA não aparece:** falta `ANTHROPIC_API_KEY` no arquivo `.env` do servidor.

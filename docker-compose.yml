@@ -23,9 +23,13 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DRP_IA_MODELO: ${DRP_IA_MODELO:-claude-opus-5-5}
       DRP_IA_ESFORCO: ${DRP_IA_ESFORCO:-medium}
-    volumes: [documentos:/dados/documentos]
+      DRP_JWT_MINUTOS: ${DRP_JWT_MINUTOS:-60}
+      DRP_BACKUP_AUTOMATICO_HORAS: ${DRP_BACKUP_AUTOMATICO_HORAS:-24}
+      DRP_BACKUP_RETENCAO: ${DRP_BACKUP_RETENCAO:-14}
+    volumes: [documentos:/dados/documentos, backups:/dados/backups]
     ports: ["127.0.0.1:8000:8000"]
 
 volumes:
   dados_banco:
   documentos:
+  backups:

@@ -13,6 +13,10 @@ class Config(BaseSettings):
     admin_email: str | None = None
     admin_senha: str | None = None
     pasta_documentos: str = "./documentos"
+    # Cópias de segurança (Etapa 6 da finalização). Horas = 0 desliga a cópia automática.
+    pasta_backups: str = "./backups"
+    backup_automatico_horas: int = 0
+    backup_retencao: int = 14
     # IA (Etapa 6). A chave é lida pelo SDK da variável ANTHROPIC_API_KEY; sem ela a geração fica desligada.
     ia_modelo: str = "claude-opus-5-5"
     ia_esforco: str = "medium"

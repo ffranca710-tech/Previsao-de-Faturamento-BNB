@@ -25,7 +25,9 @@ navegador: todo total exibido vem do servidor.
 | `ia/` | Textos com IA | Pacote sem dados pessoais, chamada à API Claude, filtro de saída |
 | `validacao/` | Validações | CNPJ/CPF, regras do demonstrativo, capacidade das caixas de texto, lacunas |
 | `core/` | Base | Senhas (Argon2), JWT, limite de tentativas, histórico automático |
-| `api/` | Rotas HTTP | Cadastros, demonstrativos, projeção, biblioteca, IA, usuários |
+| `painel.py` | Painel e histórico por empresa | Contagens e somas lidas do banco (empresas, demonstrativos por situação, documentos e conferência, receita projetada das versões atuais, emissões por mês, métodos, cenários, níveis e origem dos textos, IA, CNAEs, atividade recente); histórico dos demonstrativos de cada empresa com versões e documentos |
+| `backup.py` | Cópias de segurança | Pacote .zip portátil (todas as tabelas em JSON + arquivos emitidos + manifesto com SHA-256), conferência, envio, restauração numa transação com cópia automática antes, ajuste das sequências no PostgreSQL, cópia automática programada e retenção |
+| `api/` | Rotas HTTP | Cadastros, demonstrativos, projeção, biblioteca, IA, usuários, painel e cópias (`sistema.py`) |
 
 ## Como os módulos se integram
 
@@ -40,7 +42,7 @@ navegador: todo total exibido vem do servidor.
 
 ## Banco de dados
 
-Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE, 0003 CNAEs da empresa e atualizações da tabela, 0004 justificativas). Tabelas principais:
+Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca CNAE, 0003 CNAEs da empresa e atualizações da tabela, 0004 justificativas, 0005 projetor e cenários, 0006 composição e autorização do modelo, 0007 conferência dos arquivos, 0008 ajuste de `autorizacao_modelo.autorizado_em`). Tabelas principais:
 
 - Cadastros: `usuario`, `profissional`, `empresa` (com nome fantasia, observações, situação), `representante`,
   `empresa_cnae` (um CNAE principal, ordem 0, e até 99 secundários; código ligado por chave estrangeira à tabela oficial).
@@ -81,10 +83,11 @@ idêntico pixel a pixel ao original impresso pela mesma regra.
 
 | Tipo | Onde | O que cobre |
 | --- | --- | --- |
+| Integração completa | `test_integracao_completa.py` | Todos os módulos em sequência pela API, com 3 papéis: cadastro e CNAE, biblioteca, IA simulada, cenários e capacidade, prévia, aprovação, emissão conferida, retificadora, painel, histórico da empresa, cópia, alterações, restauração (estado e SHA-256 dos arquivos de volta) e desfazer a restauração; pacotes adulterados ou com caminho perigoso recusados; versão de banco diferente recusada; retenção das automáticas |
 | Arquivos exportados | `test_arquivos_etapa5.py` | Reabertura e conferência de .xlsx, PDF e .xls (original e retificadora, 6 itens e 5 representantes), Excel editável com fórmulas vivas, arquivo adulterado reprovado, prévia, downloads e pacote .zip |
 | Gerador integrado | `test_gerador_etapa4.py`, `scripts/comparar_original.py` | Conteúdo institucional preservado (original e retificadora), modelo alterado bloqueia até autorização, composição com cenário e nível dos textos; comparação visual com a planilha do BNB |
 | Matemáticos | `test_projetor_etapa3.py` | Exemplos calculados à mão e propriedades em 3.000+ projeções aleatórias com semente fixa (total ao centavo, sem negativos, acumulado, semestres, capacidade) |
 | Unidade e API | `backend/tests` (pytest) | Motor, projeção, validações, gerador, ciclo completo, biblioteca, IA (cliente falso), segurança |
 | Fidelidade | `test_conversao_original.py`, `test_fidelidade_visual.py` | Comparação com a planilha original (exige `ORIGINAL_BNB_XLS`) |
 | PostgreSQL | `DRP_TESTE_DATABASE_URL=...` | Os mesmos testes de API no PostgreSQL |
-| Ponta a ponta | `frontend/e2e` (Playwright) | Do cadastro ao PDF emitido, biblioteca, projetor, IA simulada, histórico, usuários |
+| Ponta a ponta | `frontend/e2e` (Playwright) | Do cadastro ao PDF emitido, biblioteca, projetor, IA simulada, histórico, usuários, painel, histórico da empresa, cópia e restauração pela tela |

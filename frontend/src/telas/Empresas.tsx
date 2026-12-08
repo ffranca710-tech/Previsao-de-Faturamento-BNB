@@ -1,7 +1,8 @@
 // Empresas: pesquisa, cadastro e edição, com CNAE principal e secundários da tabela oficial
 // e histórico de alterações (quem, quando, o quê e por quê).
 import { useEffect, useState } from 'react'
-import { api, type Empresa, type HistoricoEmpresa } from '../api'
+import { api, type Empresa, type HistoricoDemonstrativos, type HistoricoEmpresa } from '../api'
+import { moeda, STATUS } from '../formato'
 import CampoCnae from './CampoCnae'
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
@@ -27,6 +28,7 @@ export default function Empresas() {
   const [reps, setReps] = useState<Rep[]>([{ nome: '', cpf: '' }])
   const [motivo, setMotivo] = useState('')
   const [hist, setHist] = useState<HistoricoEmpresa[] | null>(null)
+  const [dems, setDems] = useState<HistoricoDemonstrativos | null>(null)
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
 
@@ -35,7 +37,7 @@ export default function Empresas() {
 
   function novo() {
     setEditando(null); setAberto(true); setE({ ...VAZIA }); setSec([]); setReps([{ nome: '', cpf: '' }])
-    setMotivo(''); setHist(null); setMsg(''); setErro('')
+    setMotivo(''); setHist(null); setDems(null); setMsg(''); setErro('')
   }
   function editar(x: Empresa) {
     setEditando(x); setAberto(true); setMsg(''); setErro(''); setMotivo('')
@@ -44,6 +46,7 @@ export default function Empresas() {
     setSec(x.cnaes_secundarios)
     setReps(x.representantes.length ? x.representantes.map((r) => ({ nome: r.nome, cpf: r.cpf })) : [{ nome: '', cpf: '' }])
     api.historicoEmpresa(x.id).then(setHist).catch(() => setHist(null))
+    api.demonstrativosEmpresa(x.id).then(setDems).catch(() => setDems(null))
   }
 
   async function salvar(ev: React.FormEvent) {
@@ -118,6 +121,31 @@ export default function Empresas() {
           {editando && <label>Motivo da alteração (obrigatório)<input value={motivo} onChange={(x) => setMotivo(x.target.value)} required minLength={3} /></label>}
           <button type="submit">{editando ? 'Salvar alterações' : 'Cadastrar empresa'}</button>
         </form>
+
+        {editando && dems && <div className="cartao" aria-label="Demonstrativos da empresa">
+          <h3>Demonstrativos, versões e documentos</h3>
+          <p className="suave">{dems.resumo.demonstrativos} demonstrativos · {dems.resumo.emitidos} emitidos · {dems.resumo.versoes} versões
+            ({dems.resumo.retificadoras} retificadoras) · {dems.resumo.documentos} arquivos ·
+            receita projetada (versões atuais): R$ {moeda(dems.resumo.receita_projetada_versoes_atuais)}</p>
+          {!dems.demonstrativos.length && <p className="suave">Nenhum demonstrativo desta empresa.</p>}
+          {dems.demonstrativos.map((d) => (
+            <div key={d.id} className="versoes-empresa">
+              <div className="linha entre"><strong><a href={`#/d/${d.id}`}>Demonstrativo #{d.id}</a> · <span className={`selo ${d.status}`}>{STATUS[d.status] ?? d.status}</span></strong>
+                <span className="suave">{d.alteracoes} alterações registradas · <a href={`#/d/${d.id}`}>abrir</a></span></div>
+              <table><thead><tr><th>Versão</th><th>Data</th><th>Atividade</th><th className="num">Receita 12 meses (R$)</th><th>Criada por</th><th>Documentos</th></tr></thead>
+                <tbody>{d.versoes.map((v) => (
+                  <tr key={v.numero}>
+                    <td>{v.numero} · {STATUS[v.tipo]}{v.atual ? ' (atual)' : ''}</td>
+                    <td>{v.data_demonstrativo ? v.data_demonstrativo.split('-').reverse().join('/') : ''}</td>
+                    <td>{v.atividade ?? ''}</td><td className="num">{moeda(v.total_meses)}</td>
+                    <td>{v.criado_por ?? ''}{v.criado_em ? ` em ${new Date(v.criado_em).toLocaleDateString('pt-BR')}` : ''}</td>
+                    <td>{!v.documentos.length ? <span className="suave">não emitida</span> : v.documentos.map((doc) => (
+                      <button key={doc.id} className="link" title={`SHA-256 ${doc.sha256} · ${new Date(doc.gerado_em).toLocaleString('pt-BR')}${doc.conferencia_ok ? ' · conferido' : ''}`}
+                        onClick={() => api.baixar(`/documentos/${doc.id}`, `demonstrativo_${d.id}_v${v.numero}.${doc.tipo}`).catch((x) => setErro(x.message))}>
+                        {doc.tipo.toUpperCase()}{doc.conferencia_ok ? ' ✓' : ''}</button>))}</td>
+                  </tr>))}</tbody></table>
+            </div>))}
+        </div>}
 
         {editando && <div className="cartao">
           <h3>Histórico do cadastro</h3>

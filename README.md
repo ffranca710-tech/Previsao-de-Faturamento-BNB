@@ -5,7 +5,9 @@ oficial do Banco do Nordeste (versão 02/08/2021), com cálculos auditáveis, hi
 alterações e exportação Excel e PDF.
 
 Documentação:
+- **Manual de instalação:** `docs/manual-de-instalacao.md`
 - **Manual de uso:** `docs/manual-de-uso.md`
+- **Manual de manutenção:** `docs/manual-de-manutencao.md`
 - **Arquitetura técnica:** `docs/arquitetura.md`
 - **Diagnóstico e plano aprovados:** `docs/diagnostico.md`
 - **Histórico de versões:** `CHANGELOG.md`
@@ -22,6 +24,7 @@ Documentação:
 | 5 | Biblioteca CNAE; justificativas com dados reais por campo, níveis sintético/técnico/completo e conferência da IA | Concluída (complemento na v1.2.0) |
 | 6 | Textos com IA, com aprovação | Concluída |
 | 7 | Integração e entrega (segurança, usuários, histórico na tela, Docker, backup, manuais) | Concluída (v1.0.0) |
+| 8 | Painel, histórico por empresa, cópias de segurança e recuperação pela tela, teste de integração completo, manuais de instalação e manutenção | Concluída (v2.0.0) |
 
 ## Como rodar
 
@@ -41,6 +44,8 @@ Para acesso por outros computadores, publique por um proxy HTTPS (Caddy ou Nginx
 porta 8000; a porta fica presa a `127.0.0.1` de propósito.
 
 ### Cópia de segurança
+
+Pela tela: menu **Cópias de segurança** (administrador), com cópia automática diária. Pelo servidor:
 
 ```bash
 ./scripts/backup.sh                    # banco + documentos emitidos em ./backups, com SHA-256

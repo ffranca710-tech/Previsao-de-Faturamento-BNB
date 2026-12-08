@@ -11,6 +11,7 @@ import app.core.auditoria  # noqa: F401  (registra o histórico automático)
 from app.api.biblioteca import rotas as biblioteca_rotas
 from app.api.demonstrativos import rotas as demonstrativos
 from app.api.rotas import api, auth
+from app.api.sistema import rotas as sistema_rotas
 from app.core.seguranca import conferir_configuracao
 from app.config import config
 from app.core.seguranca import gerar_hash
@@ -18,7 +19,7 @@ from app.db import SessaoLocal
 from app.excel.mapa import carregar_mapa
 from app.models import Usuario
 
-VERSAO = "1.5.0"
+from app.versao import VERSAO  # noqa: E402
 
 
 def garantir_admin():
@@ -41,12 +42,27 @@ def garantir_biblioteca():
             s.commit()
 
 
+async def copias_automaticas(horas: int):
+    """Cópia de segurança automática a cada `horas` (DRP_BACKUP_AUTOMATICO_HORAS)."""
+    import asyncio
+
+    from app import backup
+    while True:
+        await asyncio.sleep(horas * 3600)
+        await asyncio.to_thread(backup.automatico, SessaoLocal)
+
+
 @asynccontextmanager
 async def ciclo(_app: FastAPI):
+    import asyncio
     conferir_configuracao()
     garantir_admin()
     garantir_biblioteca()
+    horas = config().backup_automatico_horas
+    tarefa = asyncio.create_task(copias_automaticas(horas)) if horas > 0 else None
     yield
+    if tarefa:
+        tarefa.cancel()
 
 
 app = FastAPI(title="Sistema Inteligente de Demonstrativo de Receitas Projetadas", version=VERSAO, lifespan=ciclo)
@@ -59,7 +75,7 @@ async def cabecalhos_de_seguranca(request, call_next):
     resposta.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resposta.headers.setdefault("Referrer-Policy", "no-referrer")
     resposta.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.url.path.startswith(("/demonstrativos", "/documentos", "/usuarios", "/auth", "/empresas")):
+    if request.url.path.startswith(("/demonstrativos", "/documentos", "/usuarios", "/auth", "/empresas", "/backups", "/painel")):
         resposta.headers.setdefault("Cache-Control", "no-store")
     return resposta
 
@@ -68,6 +84,7 @@ app.include_router(auth)
 app.include_router(api)
 app.include_router(demonstrativos)
 app.include_router(biblioteca_rotas)
+app.include_router(sistema_rotas)
 
 
 @app.get("/saude", tags=["sistema"])

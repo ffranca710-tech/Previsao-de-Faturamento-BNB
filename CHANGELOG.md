@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## 2.0.0 · 08/12/2026 · Etapa 6: painel, histórico, cópias de segurança e finalização
+- Painel (nova tela inicial): empresas, demonstrativos por situação, emitidos e retificadoras, documentos
+  e conferência, receita projetada (versões atuais; emitidos e todos), média e maior, receita por mês e
+  emissões por mês, métodos, cenários, origem e nível das justificativas, uso da IA, CNAEs mais
+  frequentes, últimas emissões e atividade recente. `GET /painel`.
+- Histórico por empresa: demonstrativos, versões (original e retificadoras), receita, autor, número de
+  alterações e arquivos de cada versão para baixar. `GET /empresas/{id}/demonstrativos`; quadro na tela Empresas.
+- Cópias de segurança pelo sistema (administrador): fazer, listar, baixar, conferir, enviar e restaurar
+  (confirmação RESTAURAR e motivo; cópia automática antes; uma transação; documentos repostos; registro
+  no histórico). Cópia automática programada (`DRP_BACKUP_AUTOMATICO_HORAS`, `DRP_BACKUP_RETENCAO`) e
+  volume `backups` no Docker. Os scripts `backup.sh`/`restaurar.sh` continuam.
+- Teste de integração de todos os módulos (`test_integracao_completa.py`) em SQLite e PostgreSQL; e2e
+  ampliado. Correção achada nos testes: migração 0008 (`autorizacao_modelo.autorizado_em` obrigatório,
+  como no modelo de dados).
+- Manuais de instalação e de manutenção; manual de uso atualizado. Versão 2.0.0 (`app/versao.py`).
+
 ## 1.5.0 · 08/12/2026 · Etapa 5 complementada: arquivos Excel e PDF
 - Conferência dos arquivos exportados: cada .xlsx, PDF e .xls é reaberto do disco e conferido
   (fórmulas, campos, valores, formatação, mesclagens, área e configuração de impressão, proteção,

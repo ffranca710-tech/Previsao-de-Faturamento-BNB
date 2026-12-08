@@ -19,7 +19,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY --from=telas /frontend/dist /app/frontend/dist
-ENV DRP_PASTA_FRONTEND=/app/frontend/dist DRP_PASTA_DOCUMENTOS=/dados/documentos
+ENV DRP_PASTA_FRONTEND=/app/frontend/dist DRP_PASTA_DOCUMENTOS=/dados/documentos DRP_PASTA_BACKUPS=/dados/backups
 RUN useradd -m drp && mkdir -p /dados/documentos && chown -R drp /app /dados
 USER drp
 EXPOSE 8000

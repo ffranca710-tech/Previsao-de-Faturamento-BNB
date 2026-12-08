@@ -123,6 +123,34 @@ export type Usuario = { id: number; nome: string; email: string; papel: 'admin' 
 export type Resumo = { id: number; status: string; empresa: string; documento: string; versao_atual: number; tipo: string; total_meses: string | null }
 
 const CHAVE = 'drp_token'
+export type Contagem = { chave: string; nome: string; quantidade: number }
+export type Painel = {
+  gerado_em: string
+  empresas: { total: number; ativas: number; inativas: number; com_demonstrativo: number }
+  demonstrativos: { total: number; por_status: Record<string, number>; emitidos: number; retificadoras: number; versoes_emitidas: number
+    arquivos: Record<string, number>; conferencia: Record<string, number> }
+  receitas: { soma_versoes_atuais: string; soma_emitidos: string; media_por_demonstrativo: string; maior: string
+    por_mes_referencia: { mes: string; valor: string }[]; por_mes_do_demonstrativo: string[]; emitidos_sem_mes_de_referencia: number; regra: string }
+  emissoes_por_mes: { mes: string; quantidade: number }[]
+  indicadores: { metodos: Contagem[]; cenarios: Contagem[]; niveis_texto: Contagem[]; origem_textos: Contagem[]
+    cnaes: { codigo: string; descricao: string | null; quantidade: number }[]; ia: { chamadas: number; tokens: number } }
+  ultimos_emitidos: { demonstrativo_id: number; empresa: string; versao: number; tipo: string; total_meses: string; emitido_em: string }[]
+  atividade_recente: { data_hora: string | null; entidade: string; entidade_id: string; acao: string; campo: string | null
+    valor_novo: string | null; usuario: string | null; motivo: string | null }[]
+}
+export type DocumentoHistorico = { id: number; tipo: 'xlsx' | 'pdf' | 'xls'; sha256: string; gerado_em: string; gerado_por: string | null; versao_modelo_bnb: string; conferencia_ok: boolean | null }
+export type VersaoHistorico = { numero: number; tipo: string; atual: boolean; data_demonstrativo: string | null; atividade: string | null; cnae: string | null
+  total_produtos: string | null; total_meses: string | null; hash_conteudo: string | null; criado_em: string | null; criado_por: string | null
+  alteracoes: number; documentos: DocumentoHistorico[] }
+export type HistoricoDemonstrativos = {
+  empresa: { id: number; razao_social: string; documento: string; ativa: boolean }
+  resumo: { demonstrativos: number; emitidos: number; versoes: number; retificadoras: number; documentos: number; receita_projetada_versoes_atuais: string }
+  demonstrativos: { id: number; status: string; versao_atual: number; criado_em: string | null; alteracoes: number; versoes: VersaoHistorico[] }[]
+}
+export type Copia = { nome: string; bytes: number; criado_em?: string; criado_por?: string; tipo?: string; motivo?: string | null
+  sistema_versao?: string; versao_banco?: string | null; tabelas?: Record<string, number>; documentos?: number; erro?: string }
+export type Copias = { copias: Copia[]; automatico_horas: number; retencao: number }
+
 export const sessao = {
   token: () => sessionStorage.getItem(CHAVE),
   entrar: (t: string) => sessionStorage.setItem(CHAVE, t),
@@ -235,5 +263,21 @@ export const api = {
   composicao: (id: number) => json<Composicao>('GET', `/demonstrativos/${id}/composicao`),
   modeloBnb: () => json<SituacaoModelo>('GET', '/modelo-bnb'),
   autorizarModelo: (motivo: string) => json<SituacaoModelo>('POST', '/modelo-bnb/autorizar', { motivo }),
+  painel: () => json<Painel>('GET', '/painel'),
+  demonstrativosEmpresa: (id: number) => json<HistoricoDemonstrativos>('GET', `/empresas/${id}/demonstrativos`),
+  copias: () => json<Copias>('GET', '/backups'),
+  criarCopia: (motivo: string) => json<{ nome: string }>('POST', '/backups', { motivo: motivo || null }),
+  conferirCopia: (nome: string) => json<{ ok: boolean; erro?: string; arquivos_conferidos?: number }>('GET', `/backups/${nome}/conferir`),
+  enviarCopia: async (arquivo: File) => {
+    const f = new FormData(); f.append('arquivo', arquivo)
+    return (await req('POST', '/backups/enviar', f, false, true)).json() as Promise<{ nome: string }>
+  },
+  restaurarCopia: (nome: string, confirmacao: string, motivo: string) =>
+    json<{ restaurado: string; copia_anterior: string }>('POST', `/backups/${nome}/restaurar`, { confirmacao, motivo }),
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
+  baixar: async (url: string, nome: string) => {
+    const u = URL.createObjectURL(await (await req('GET', url)).blob())
+    const a = document.createElement('a'); a.href = u; a.download = nome; a.click()
+    setTimeout(() => URL.revokeObjectURL(u), 10000)
+  },
 }
