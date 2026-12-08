@@ -1,6 +1,6 @@
 # Manual de instalação
 
-Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 2.0.0.
+Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 2.0.1.
 
 O sistema roda em Docker: um contêiner com o banco PostgreSQL 16 e outro com a aplicação
 (API, telas e LibreOffice, que gera o Excel e o PDF). O mesmo pacote serve para um computador
@@ -20,12 +20,14 @@ do escritório e para um servidor.
 
 1. Instale o **Docker Desktop** (docker.com > Download) e abra-o uma vez. No Windows, aceite
    ativar o WSL 2 quando ele pedir e reinicie.
-2. Descompacte o código-fonte (`drp-2.0.0-codigo-fonte.zip`) numa pasta, por exemplo
+2. Descompacte o código-fonte (`drp-2.0.1-codigo-fonte.zip`) numa pasta, por exemplo
    `C:\drp` ou `~/drp`.
 3. Na pasta, copie `.env.exemplo` para `.env` e abra o `.env` num editor de texto:
    - `DRP_SENHA_BANCO`: uma senha longa para o banco (ninguém digita, só o sistema usa);
    - `DRP_JWT_SEGREDO`: um texto aleatório longo. Para gerar: `python -c "import secrets; print(secrets.token_hex(32))"`;
-   - `DRP_ADMIN_EMAIL` e `DRP_ADMIN_SENHA`: o primeiro administrador (senha com 10 caracteres ou mais);
+   - `DRP_ADMIN_EMAIL` e `DRP_ADMIN_SENHA`: o primeiro administrador (senha com 10 caracteres ou mais;
+     se tiver `$`, escreva entre aspas simples). Ele é criado só na primeira subida: trocar depois no
+     `.env` não troca a senha (veja o manual de manutenção, seção 6.1);
    - `ANTHROPIC_API_KEY`: a chave da API Claude, se for usar textos por IA (deixe vazio para não usar);
    - `DRP_BACKUP_AUTOMATICO_HORAS` (padrão 24) e `DRP_BACKUP_RETENCAO` (padrão 14).
 4. Abra o terminal na pasta (Windows: PowerShell) e rode:
@@ -36,9 +38,11 @@ do escritório e para um servidor.
 
    A primeira vez demora de 5 a 15 minutos (baixa as imagens e instala o LibreOffice).
 5. Acesse **http://127.0.0.1:8000** no navegador e entre com o e-mail e a senha do administrador.
-   Troque a senha em **Usuários** (ou **Minha senha**).
+   Troque a senha em **Usuários** (ou **Minha senha**). Se aparecer "E-mail ou senha incorretos",
+   rode `docker compose exec api python -m scripts.admin diagnostico` e siga o que ele indicar
+   (manual de manutenção, seção 6.1).
 6. Confira que está tudo no ar: **http://127.0.0.1:8000/saude** deve mostrar `"status": "ok"`,
-   `"versao": "2.0.0"` e `"modelo_presente": true`.
+   `"versao": "2.0.1"` e `"modelo_presente": true`.
 
 Na primeira subida o sistema cria o banco, importa a tabela CNAE 2.3 (1.332 subclasses) e
 carrega os modelos iniciais da biblioteca de justificativas como rascunho.

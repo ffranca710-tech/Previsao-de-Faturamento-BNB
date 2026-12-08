@@ -1,6 +1,6 @@
 # Manual de uso
 
-Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 2.0.0. Gera o Demonstrativo
+Sistema Inteligente de Demonstrativo de Receitas Projetadas, versão 2.0.1. Gera o Demonstrativo
 de Receitas Projetadas no modelo do Banco do Nordeste (versão 02/08/2021), em Excel e PDF.
 
 ## 1. Primeiro acesso

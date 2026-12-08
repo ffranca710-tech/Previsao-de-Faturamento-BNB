@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -17,6 +18,7 @@ from app.core.seguranca import conferir_senha, criar_token, gerar_hash, tentativ
 from app.models import Empresa, EmpresaCnae, HistoricoAlteracao, Profissional, Representante, Usuario
 from app.validacao.documentos import tipo_documento
 
+_log = logging.getLogger("drp.login")
 auth = APIRouter(prefix="/auth", tags=["autenticação"])
 api = APIRouter(tags=["cadastros"])
 EditorDep = Annotated[Usuario, Depends(exigir_papel("admin", "contador"))]
@@ -25,12 +27,17 @@ AdminDep = Annotated[Usuario, Depends(exigir_papel("admin"))]
 
 @auth.post("/login", response_model=Token)
 def login(request: Request, sessao: SessaoDep, form: Annotated[OAuth2PasswordRequestForm, Depends()]):
-    chaves = (f"email:{form.username.lower()}", f"ip:{request.client.host if request.client else '?'}")
+    email = form.username.strip().lower()
+    chaves = (f"email:{email}", f"ip:{request.client.host if request.client else '?'}")
     if tentativas.bloqueado(*chaves):
+        _log.warning("Login bloqueado por excesso de tentativas: %s", email)
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "Muitas tentativas com senha errada. Aguarde 15 minutos e tente de novo.")
-    u = sessao.scalar(select(Usuario).where(Usuario.email == form.username.lower()))
+    u = sessao.scalar(select(Usuario).where(Usuario.email == email))
     if not u or not u.ativo or not conferir_senha(form.password, u.senha_hash):
+        # A tela recebe sempre a mesma mensagem; o motivo real vai só para o log do servidor.
+        motivo = "e-mail não cadastrado" if not u else "usuário inativo" if not u.ativo else "senha não confere"
+        _log.warning("Login recusado para %s: %s", email, motivo)
         tentativas.falhou(*chaves)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha incorretos.")
     tentativas.acertou(*chaves)

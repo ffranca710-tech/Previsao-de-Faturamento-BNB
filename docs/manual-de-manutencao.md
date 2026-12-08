@@ -100,9 +100,37 @@ de alterações; cada empresa mostra o histórico do cadastro e de seus demonstr
 
 - Papéis: **admin** (tudo, inclusive usuários, Modelo BNB e cópias), **contador** (cadastra e
   preenche), **revisor** (aprova textos, modelos e demonstrativos; não edita).
-- Senha esquecida: o administrador define uma nova em **Usuários**. Depois de 5 erros seguidos o
-  login fica bloqueado por 15 minutos.
+- Senha esquecida de um usuário: o administrador define uma nova em **Usuários**. Depois de 5 erros
+  seguidos o login fica bloqueado por 15 minutos (reiniciar a API libera).
 - Usuário que saiu da empresa: desative (não apague), para manter o histórico.
+
+### 6.1 "E-mail ou senha incorretos" e o administrador
+
+O `DRP_ADMIN_EMAIL`/`DRP_ADMIN_SENHA` do `.env` só **cria** o administrador na primeira subida, se
+o e-mail ainda não existir. Mudar a senha no `.env` depois **não** muda a senha gravada no banco
+(de propósito: o banco não é sobrescrito a cada reinício). A tela sempre diz só "E-mail ou senha
+incorretos"; o motivo real fica no log da API:
+
+```bash
+docker compose logs api | grep -i "login\|admin"
+```
+
+Mensagens possíveis: "e-mail não cadastrado", "senha não confere", "usuário inativo",
+"DRP_ADMIN_SENHA não é a senha gravada", "Não há administrador ativo".
+
+Diagnóstico e correção, sem apagar nada e sem desligar o login (a senha é digitada sem aparecer e
+gravada só como hash Argon2):
+
+```bash
+docker compose exec api python -m scripts.admin diagnostico            # usuários, .env lido, testa uma senha
+docker compose exec api python -m scripts.admin senha voce@seudominio.com.br    # redefine e reativa
+docker compose exec api python -m scripts.admin criar voce@seudominio.com.br "Seu Nome"   # novo administrador
+```
+
+Sem Docker, rode os mesmos comandos na pasta `backend` com `python -m scripts.admin ...`.
+
+Cuidados com o `.env`: senha com `$` deve ficar entre aspas simples (`DRP_ADMIN_SENHA='abc$123456'`),
+senão o Docker troca o `$...` por outro valor; senha com menos de 10 caracteres não cria o administrador.
 
 ## 7. Chave da IA
 
@@ -151,6 +179,7 @@ arquivos.
 | `/saude` sem `modelo_presente` | Arquivo do modelo ausente | Reinstale a pasta `backend/modelos_bnb` |
 | Emissão falha com "conferência" | Arquivo exportado não bateu com o esperado | Veja o detalhe na Revisão; nada é entregue com erro. Rode os testes |
 | Emissão bloqueada por "conteúdo institucional" | Modelo alterado sem autorização | Menu Modelo BNB: veja as diferenças; autorize só se a mudança for correta |
+| "E-mail ou senha incorretos" | Senha do `.env` trocada depois da 1ª subida, e-mail diferente, usuário inativo | Seção 6.1 |
 | Botão de IA não aparece | Falta `ANTHROPIC_API_KEY` | Seção 7 |
 | Restauração recusada por versão | Cópia de outra versão do banco | Seção 2 |
 | Disco cheio | Cópias acumuladas | Baixe as antigas para fora e apague-as do volume; reduza `DRP_BACKUP_RETENCAO` |

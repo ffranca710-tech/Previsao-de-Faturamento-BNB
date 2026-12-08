@@ -23,14 +23,39 @@ from app.versao import VERSAO  # noqa: E402
 
 
 def garantir_admin():
+    """Primeiro administrador a partir do .env (DRP_ADMIN_EMAIL/DRP_ADMIN_SENHA).
+
+    Só CRIA o usuário quando o e-mail ainda não existe: mudar a senha no .env depois não troca a
+    senha gravada (para isso: python -m scripts.admin senha EMAIL). Os avisos abaixo vão para o
+    log da API e dizem exatamente o que está errado quando o login não entra."""
+    import logging
+    from sqlalchemy import func
+    from app.config import onde_esta_env
+    from app.core.seguranca import conferir_senha
+    log = logging.getLogger("drp.login")
     cfg = config()
-    if not (cfg.admin_email and cfg.admin_senha):
-        return
+    email = (cfg.admin_email or "").strip().lower()
     with SessaoLocal() as s:
-        if not s.scalar(select(Usuario).where(Usuario.email == cfg.admin_email.lower())):
-            s.add(Usuario(nome="Administrador", email=cfg.admin_email.lower(),
-                          senha_hash=gerar_hash(cfg.admin_senha), papel="admin"))
-            s.commit()
+        if email and cfg.admin_senha:
+            u = s.scalar(select(Usuario).where(func.lower(Usuario.email) == email))
+            if u is None and len(cfg.admin_senha) < 10:
+                log.warning("DRP_ADMIN_SENHA tem menos de 10 caracteres: administrador %s NÃO foi criado.", email)
+            elif u is None:
+                s.add(Usuario(nome="Administrador", email=email,
+                              senha_hash=gerar_hash(cfg.admin_senha), papel="admin"))
+                s.commit()
+                log.warning("Administrador inicial criado: %s", email)
+            elif not conferir_senha(cfg.admin_senha, u.senha_hash):
+                log.warning("DRP_ADMIN_SENHA não é a senha gravada para %s. O .env só cria o administrador na "
+                            "primeira subida. Entre com a senha antiga ou redefina: "
+                            "docker compose exec api python -m scripts.admin senha %s", u.email, u.email)
+            elif not u.ativo:
+                log.warning("O administrador %s está INATIVO. Reative: python -m scripts.admin senha %s", u.email, u.email)
+        elif email or cfg.admin_senha:
+            log.warning("Defina DRP_ADMIN_EMAIL e DRP_ADMIN_SENHA juntos (falta um deles); administrador não criado.")
+        if not s.scalar(select(func.count(Usuario.id)).where(Usuario.papel == "admin", Usuario.ativo.is_(True))):
+            log.warning("Não há administrador ativo, então ninguém consegue entrar. Arquivo .env lido: %s. Crie com: "
+                        "docker compose exec api python -m scripts.admin criar SEU_EMAIL \"Seu Nome\"", onde_esta_env())
 
 
 def garantir_biblioteca():

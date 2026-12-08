@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## 2.0.1 · 08/12/2026 · Login: administrador inicial e diagnóstico
+- Causa do "E-mail ou senha incorretos" na primeira instalação: o administrador do `.env` só é criado
+  na primeira subida; trocar `DRP_ADMIN_SENHA` depois não muda a senha gravada. Sem Docker, o `.env`
+  da raiz nem era lido quando a API era iniciada de dentro de `backend/` (nenhum administrador criado).
+- `scripts/admin.py`: diagnóstico (usuários, `.env` lido, teste de senha), redefinir senha e criar
+  administrador, com senha digitada sem eco e gravada só como hash Argon2; registro no histórico.
+- Na subida, avisos no log quando a senha do `.env` não confere com o banco, quando não há
+  administrador ativo, quando falta e-mail ou senha, ou a senha é curta (antes derrubava a API).
+- Login recusado registra o motivo real só no log (e-mail não cadastrado, senha não confere,
+  usuário inativo); e-mail aceita espaços e maiúsculas; `.env` da raiz lido também sem Docker;
+  `\r` de `.env` salvo no Windows removido. Nenhuma mudança no banco.
+
 ## 2.0.0 · 08/12/2026 · Etapa 6: painel, histórico, cópias de segurança e finalização
 - Painel (nova tela inicial): empresas, demonstrativos por situação, emitidos e retificadoras, documentos
   e conferência, receita projetada (versões atuais; emitidos e todos), média e maior, receita por mês e
