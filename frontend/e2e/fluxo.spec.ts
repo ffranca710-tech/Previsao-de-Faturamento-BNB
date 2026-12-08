@@ -170,7 +170,7 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await expect(cenarios.locator('svg')).toHaveCount(2)
   await foto('4b-cenarios')
   await cenarios.getByRole('button', { name: 'Usar no demonstrativo' }).nth(1).click()
-  await expect(page.locator('.ok')).toHaveText('Cenário Realista aplicado aos 12 meses.')
+  await expect(page.getByText('Cenário Realista aplicado aos 12 meses.')).toBeVisible()
   await expect(page.locator('.conferencia')).toContainText('Diferença0,00')
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
@@ -228,6 +228,13 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Próxima etapa' }).click()
   await expect(page.getByText('Tudo certo para aprovar.')).toBeVisible()
+  // Etapa 4: composição do documento — cadastro, CNAE, cenário da projeção e nível de cada justificativa
+  const comp = page.locator('.composicao')
+  await expect(comp).toContainText('cenário realista')
+  await expect(comp).toContainText('Biblioteca · nível Sintético')
+  await expect(comp).toContainText('IA (revisado) · nível Completo')
+  await expect(comp).toContainText('Modelo BNB, sem alteração (versão 02/08/2021) · íntegro')
+  await foto('6a-composicao')
   await page.getByRole('button', { name: 'Ver prévia do PDF' }).click()
   await expect(page.locator('iframe.previa')).toBeVisible({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Aprovar demonstrativo' }).click()
@@ -250,6 +257,13 @@ test('preencher, aprovar e emitir um demonstrativo', async ({ page }) => {
   await expect(page.locator('.historico')).toContainText('incluiu Documento emitido')
   await expect(page.locator('.historico')).toContainText('Projeção aplicada: sazonal')
   await foto('7-historico')
+
+  // Conteúdo institucional do modelo BNB: íntegro, com textos fixos e correções aprovadas
+  await page.getByRole('navigation').getByRole('link', { name: 'Modelo BNB' }).click()
+  await expect(page.getByText('Conteúdo institucional íntegro')).toBeVisible()
+  await expect(page.locator('.modelo-bnb')).toContainText('Declaro(amos), por este meio')
+  await expect(page.getByRole('button', { name: 'Autorizar conteúdo atual' })).toHaveCount(0)
+  await foto('7b-modelo-bnb')
 
   // Usuários: o administrador cria um revisor
   await page.getByRole('navigation').getByRole('link', { name: 'Usuários' }).click()

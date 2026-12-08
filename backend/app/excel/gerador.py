@@ -25,6 +25,7 @@ import openpyxl
 
 from app.calculo.motor import CENTAVO, conferir
 from app.demonstrativo.dados import DadosDemonstrativo
+from app.excel import institucional
 from app.excel.mapa import MapaCelulas, carregar_mapa
 from app.excel.preencher import preencher
 from app.excel.recalculo import recalcular
@@ -49,6 +50,7 @@ class ResultadoGeracao:
     total_meses: Decimal
     avisos: list[Pendencia] = field(default_factory=list)
     versao_modelo: str = ""
+    impressao_digital: str = ""
 
 
 def _sha(caminho: Path) -> str:
@@ -73,9 +75,14 @@ def linhas_a_ocultar(indicadores: dict[int, object], mapa: MapaCelulas) -> list[
 
 def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
           formatos: tuple[str, ...] = ("xlsx", "pdf"), mapa: MapaCelulas | None = None,
-          validar_antes: bool = True) -> ResultadoGeracao:
-    """validar_antes=False existe só para o teste de fidelidade com dados históricos do BNB."""
+          validar_antes: bool = True, autorizadas: set[str] | None = None,
+          propriedades: dict[str, str] | None = None) -> ResultadoGeracao:
+    """validar_antes=False existe só para a prévia e o teste de fidelidade com dados históricos do BNB.
+    autorizadas: impressões digitais do conteúdo institucional autorizadas por administrador.
+    propriedades: metadados do arquivo (título, assunto, palavras-chave, descrição); não aparecem na página."""
     mapa = mapa or carregar_mapa()
+    digital = institucional.conferir_modelo(mapa, autorizadas)
+    referencia, _ = institucional.do_modelo(mapa)
     avisos = [p for p in exigir_valido(dados) if p.nivel == "aviso"] if validar_antes else []
     destino.mkdir(parents=True, exist_ok=True)
     regra = mapa.dados["visibilidade_impressao"]
@@ -84,6 +91,7 @@ def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
 
     wb = preencher(dados.para_planilha(), mapa)
     ws = wb[mapa.aba]
+    institucional.conferir_documento(ws, mapa, referencia)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         rascunho = tmp / "rascunho.xlsx"
@@ -105,6 +113,9 @@ def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
     for r in range(ini, fim + 1):
         ws.row_dimensions[r].hidden = r in ocultas
     wb.calculation.fullCalcOnLoad = True           # Excel recalcula ao abrir
+    institucional.conferir_documento(ws, mapa, referencia)   # de novo, já com as linhas ocultas
+    for chave, valor in (propriedades or {}).items():
+        setattr(wb.properties, chave, valor[:1000])
 
     arquivos: dict[str, Arquivo] = {}
     xlsx = destino / f"{nome}.xlsx"
@@ -123,4 +134,4 @@ def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
         xlsx.unlink()
         del arquivos["xlsx"]
     return ResultadoGeracao(arquivos, ocultas, conf.total_produtos, conf.total_meses, avisos,
-                            mapa.dados["versao_modelo"])
+                            mapa.dados["versao_modelo"], digital)

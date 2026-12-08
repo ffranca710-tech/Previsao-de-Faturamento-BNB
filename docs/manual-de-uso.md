@@ -135,17 +135,32 @@ O contador de caracteres avisa quando o texto passa do que cabe na caixa do mode
 
 ### 3.5 Revisão e emissão
 1. Veja as pendências. Erros impedem a aprovação; avisos não.
-2. **Ver prévia do PDF** mostra o documento como sairá.
-3. **Aprovar demonstrativo** trava o conteúdo (para alterar, use **Reabrir** com o motivo).
-4. **Emitir documentos** gera o .xlsx e o PDF (e o .xls, se marcado), cada um com código SHA-256
+2. **Composição do documento** mostra de onde vem cada parte do documento do BNB: tipo (Original na
+   célula F7 ou Retificadora na H7), cadastro da empresa e do profissional, CNAE, representantes,
+   produtos, receitas (método do projetor e cenário aplicado, com as premissas) e cada justificativa
+   (origem, nível sintético/técnico/completo e quem aprovou). Essa composição fica gravada em cada
+   emissão e também nas propriedades do .xlsx e do PDF (título, assunto e palavras-chave), sem
+   alterar a página.
+3. **Ver prévia do PDF** mostra o documento como sairá.
+4. **Aprovar demonstrativo** trava o conteúdo (para alterar, use **Reabrir** com o motivo).
+5. **Emitir documentos** gera o .xlsx e o PDF (e o .xls, se marcado), cada um com código SHA-256
    para conferência. Baixe os arquivos na mesma tela.
-5. **Histórico de alterações** mostra quem mudou o quê, quando, valores antes e depois e o motivo.
+6. **Histórico de alterações** mostra quem mudou o quê, quando, valores antes e depois e o motivo.
 
 ## 4. Retificadora
 Depois de emitido, o demonstrativo não muda. Para corrigir, informe o motivo e clique em
 **Criar retificadora**: nasce a versão seguinte, marcada como Retificadora, com o quadro de
 comentários renomeado para "Justificativa para o Ajuste das Receitas" (obrigatório). A versão
 original e seus arquivos continuam guardados.
+
+### 4.1 Conteúdo institucional (menu Modelo BNB)
+Títulos, declaração, observações, rótulos, fórmulas, campos de local/data e de assinatura são do
+modelo do BNB e o sistema não os altera: ele só escreve nas células de preenchimento e confere, em
+cada documento, célula a célula, se o resto continua igual ao modelo. O menu **Modelo BNB** mostra
+esses textos, as 3 correções aprovadas no diagnóstico (coluna B, fora da área impressa) e a situação
+do modelo. Se o arquivo do modelo for trocado ou editado (por exemplo, uma nova versão do banco),
+nenhum documento é gerado até um **administrador** conferir as diferenças listadas e clicar em
+**Autorizar conteúdo atual**, com o motivo. A autorização fica registrada com nome e data.
 
 ## 5. Biblioteca de justificativas
 Em **Biblioteca**, crie modelos para uma seção e para todas as atividades, uma divisão, uma classe

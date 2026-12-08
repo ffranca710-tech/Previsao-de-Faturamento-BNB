@@ -21,7 +21,7 @@ navegador: todo total exibido vem do servidor.
 | `demonstrativo/` | 1. Gerador do Demonstrativo | Ciclo rascunho → aprovado → emitido → retificadora; pendências; integração dos outros módulos |
 | `biblioteca/`, `cnae/`, `justificativas/` | 2. Biblioteca por CNAE | Tabela CNAE 2.3, busca, modelos de texto versionados e aprovados por nível, questionários de dados reais por campo e conferência contra invenção |
 | `calculo/` | 3. Projetor de 12 meses | Motor decimal (`motor.py`), métodos de projeção com memória de cálculo (`projecao.py`), cenários, indicadores e capacidade (`cenarios.py`) |
-| `excel/` | 4. Gerador Excel/PDF | Mapa de células, preenchimento do modelo mestre, regra de impressão da macro, dupla checagem, PDF |
+| `excel/` | 4. Gerador Excel/PDF | Mapa de células, preenchimento do modelo mestre, regra de impressão da macro, dupla checagem, PDF; `institucional.py` confere o conteúdo institucional (impressão digital do modelo + comparação célula a célula de cada documento contra `institucional_<versão>.json`) |
 | `ia/` | Textos com IA | Pacote sem dados pessoais, chamada à API Claude, filtro de saída |
 | `validacao/` | Validações | CNPJ/CPF, regras do demonstrativo, capacidade das caixas de texto, lacunas |
 | `core/` | Base | Senhas (Argon2), JWT, limite de tentativas, histórico automático |
@@ -45,7 +45,7 @@ Migrações Alembic em `backend/alembic/versions` (0001 esquema, 0002 biblioteca
 - Cadastros: `usuario`, `profissional`, `empresa` (com nome fantasia, observações, situação), `representante`,
   `empresa_cnae` (um CNAE principal, ordem 0, e até 99 secundários; código ligado por chave estrangeira à tabela oficial).
 - Demonstrativo: `demonstrativo`, `demonstrativo_versao`, `item_produto`, `receita_mensal`, `texto_secao`
-  (com o nível do texto), `informacao_secao` (dados reais informados por campo de justificativa), `documento_gerado`.
+  (com o nível do texto), `informacao_secao` (dados reais informados por campo de justificativa), `documento_gerado` (com `composicao`: de onde veio cada parte do documento), `autorizacao_modelo` (mudanças no conteúdo institucional autorizadas por administrador).
 - Projetor: `cenario_projecao` (com o cenário aplicado), `memoria_calculo`, `sazonalidade_cnae`, `premissa_cenario` (premissas dos cenários conservador/realista/otimista por versão) e `item_produto.capacidade_mensal`.
 - Biblioteca: `cnae_subclasse` (hierarquia seção > divisão > grupo > classe > subclasse, atividades e notas
   do IBGE quando importadas, situação ativa/desativada), `cnae_atualizacao` (cada carga: origem, arquivo,
@@ -81,6 +81,7 @@ idêntico pixel a pixel ao original impresso pela mesma regra.
 
 | Tipo | Onde | O que cobre |
 | --- | --- | --- |
+| Gerador integrado | `test_gerador_etapa4.py`, `scripts/comparar_original.py` | Conteúdo institucional preservado (original e retificadora), modelo alterado bloqueia até autorização, composição com cenário e nível dos textos; comparação visual com a planilha do BNB |
 | Matemáticos | `test_projetor_etapa3.py` | Exemplos calculados à mão e propriedades em 3.000+ projeções aleatórias com semente fixa (total ao centavo, sem negativos, acumulado, semestres, capacidade) |
 | Unidade e API | `backend/tests` (pytest) | Motor, projeção, validações, gerador, ciclo completo, biblioteca, IA (cliente falso), segurança |
 | Fidelidade | `test_conversao_original.py`, `test_fidelidade_visual.py` | Comparação com a planilha original (exige `ORIGINAL_BNB_XLS`) |

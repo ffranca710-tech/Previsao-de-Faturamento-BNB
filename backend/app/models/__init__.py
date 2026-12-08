@@ -357,6 +357,20 @@ class DocumentoGerado(Base):
     versao_modelo_bnb: Mapped[str] = mapped_column(String(10))
     gerado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     gerado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    composicao: Mapped[dict | None] = mapped_column(JSON)     # de onde veio cada parte do documento
+
+
+class AutorizacaoModelo(Base):
+    """Autorização de administrador para uma mudança no conteúdo institucional do modelo BNB.
+    Somente inserção."""
+    __tablename__ = "autorizacao_modelo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    versao_modelo: Mapped[str] = mapped_column(String(10))
+    impressao_digital: Mapped[str] = mapped_column(String(64), index=True)
+    motivo: Mapped[str] = mapped_column(Text)
+    diferencas: Mapped[list] = mapped_column(JSON, default=list)
+    autorizado_por: Mapped[int] = mapped_column(ForeignKey("usuario.id"))
+    autorizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class ModeloBNB(Base):

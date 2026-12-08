@@ -112,3 +112,9 @@ p.conferencia { font-size: 14px; }
 .pcts { display: grid; grid-template-columns: repeat(6, minmax(70px, 1fr)); gap: 6px; flex-basis: 100%; }
 .pcts > span { grid-column: 1 / -1; }
 .pcts input { width: 100%; }
+
+/* Etapa 4: composição do documento e modelo BNB */
+.composicao { margin: 12px 0; }
+.composicao summary { cursor: pointer; font-weight: 500; color: var(--bnb); }
+.composicao td:nth-child(2) { white-space: nowrap; color: #666; font-size: 13px; }
+.modelo-bnb code { font-size: 12px; }

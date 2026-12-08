@@ -176,9 +176,13 @@ def emitir(sessao: Session, d: Demonstrativo, usuario_id: int, formatos: tuple[s
         raise TransicaoInvalida("Os dados mudaram depois da aprovação (ex.: cadastro da empresa). Reabra e aprove de novo.")
     pasta = Path(config().pasta_documentos) / f"demonstrativo-{d.id}" / f"v{v.numero}"
     nome = f"demonstrativo_{d.id}_v{v.numero}_{v.tipo}"
-    resultado = gerar(dados, pasta, nome=nome, formatos=formatos)
+    comp = composicao(sessao, d)
+    resultado = gerar(dados, pasta, nome=nome, formatos=formatos, autorizadas=autorizacoes_modelo(sessao),
+                      propriedades=propriedades_arquivo(comp))
+    comp["modelo"]["impressao_digital"] = resultado.impressao_digital
     docs = [DocumentoGerado(versao_id=v.id, tipo=tipo, caminho=str(a.caminho), sha256=a.sha256,
-                            versao_modelo_bnb=resultado.versao_modelo.replace("/", "-")[:10], gerado_por=usuario_id)
+                            versao_modelo_bnb=resultado.versao_modelo.replace("/", "-")[:10], gerado_por=usuario_id,
+                            composicao=comp)
             for tipo, a in resultado.arquivos.items()]
     sessao.add_all(docs)
     d.status = "emitido"
@@ -478,3 +482,84 @@ def pendencias_projecao(v: DemonstrativoVersao) -> list[Pendencia]:
         campo = "capacidade" if "capacidade" in a["mensagem"] else "receitas_mensais"
         saida.append(Pendencia(a["nivel"], campo, a["mensagem"]))
     return saida
+
+
+# ---------------------------------------------------------------- composição do documento (Etapa 4)
+
+def autorizacoes_modelo(sessao: Session) -> set[str]:
+    from sqlalchemy import select
+    from app.models import AutorizacaoModelo
+    return set(sessao.scalars(select(AutorizacaoModelo.impressao_digital)))
+
+
+def composicao(sessao: Session, d: Demonstrativo) -> dict:
+    """De onde vem cada parte do documento BNB: cadastro, CNAE, produtos, projeção/cenário,
+    justificativas (nível, origem, aprovação) e conteúdo institucional. Gravada em cada emissão."""
+    from app import cnae as tabela
+    from app.calculo import projecao as pj
+    from app.excel.mapa import carregar_mapa
+    from app.models import Usuario
+    v, e, p = versao_atual(d), d.empresa, d.profissional
+    f = lambda x: format(x, "f") if x is not None else None  # noqa: E731
+    codigo = v.cnae or e.cnae_principal or ""
+    sub = tabela.obter(sessao, codigo) if codigo else None
+    c = v.cenarios[0] if v.cenarios else None
+    premissa = next((x for x in v.premissas if c and x.nome == c.cenario), None)
+    nomes = {}
+    def nome_usuario(uid):
+        if uid and uid not in nomes:
+            u = sessao.get(Usuario, uid)
+            nomes[uid] = u.nome if u else None
+        return nomes.get(uid)
+    textos = {t.secao: t for t in v.textos}
+    mapa = carregar_mapa()
+    return {
+        "tipo": {"valor": v.tipo, "versao": v.numero, "celula": "F7" if v.tipo == "original" else "H7",
+                 "fonte": "Demonstrativo"},
+        "identificacao": {
+            "cliente": e.razao_social.upper(), "documento": e.documento, "municipio_uf": e.municipio_uf,
+            "data": v.data_demonstrativo.isoformat() if v.data_demonstrativo else None,
+            "atividade": v.atividade or "", "profissional": p.texto_modelo if p else None,
+            "fonte": "Cadastro da empresa e do profissional; atividade e data do demonstrativo",
+            "celulas": "D11, D12, K11, K12, D13, H14"},
+        "cnae": {"codigo": codigo or None, "descricao": sub.descricao if sub else None,
+                 "secundarios": [{"codigo": x.codigo, "descricao": x.descricao} for x in e.cnaes if x.tipo == "secundario"],
+                 "fonte": "Tabela CNAE/IBGE e cadastro da empresa (orienta modelos de texto e sazonalidade)"},
+        "representantes": {"quantidade": len(e.representantes), "fonte": "Cadastro da empresa",
+                           "celulas": "D17:L21 e assinaturas"},
+        "produtos": {"itens": [{"nome": i.nome, "quantidade_ano": f(i.quantidade_ano), "valor_unitario": f(i.valor_unitario),
+                                "valor_total": f(i.valor_total)} for i in v.itens],
+                     "total": f(v.total_produtos), "fonte": "Produtos do demonstrativo", "celulas": "D26:M31"},
+        "receitas": {"meses": [f(r.receita_prevista) for r in sorted(v.receitas, key=lambda r: r.mes)],
+                     "total": f(v.total_meses), "diferenca_produtos": f((v.total_meses or 0) - (v.total_produtos or 0)),
+                     "metodo": c.metodo if c else None, "nome_metodo": pj.NOMES.get(c.metodo) if c else None,
+                     "descricao": c.parametros.get("descricao") if c else None,
+                     "cenario": c.cenario if c else None,
+                     "premissas": {"variacao_quantidade": f(premissa.variacao_quantidade),
+                                   "variacao_preco": f(premissa.variacao_preco),
+                                   "justificativa": premissa.justificativa} if premissa else None,
+                     "fonte": "Projetor de 12 meses" if c else "Digitado", "celulas": "D39:D44, H39:H44 (total D45)"},
+        "justificativas": {s_: ({"nivel": t.nivel, "origem": t.origem, "status": t.status,
+                                 "aprovado_por": nome_usuario(t.aprovado_por),
+                                 "aprovado_em": t.aprovado_em.isoformat() if t.aprovado_em else None,
+                                 "caracteres": len(t.texto)} if (t := textos.get(s_)) else None)
+                           for s_ in SECOES},
+        "institucional": {"fonte": "Modelo BNB, sem alteração", "versao": mapa.dados["versao_modelo"],
+                          "itens": "Títulos, declaração, observações, campos de local/data e assinaturas"},
+        "modelo": {"versao": mapa.dados["versao_modelo"], "impressao_digital": None},
+    }
+
+
+def propriedades_arquivo(comp: dict) -> dict[str, str]:
+    """Metadados do .xlsx/PDF (não aparecem na página): identificam composição sem mexer no modelo."""
+    r, cn = comp["receitas"], comp["cnae"]
+    niveis = ", ".join(f"{k}: {v['nivel'] or '-'}" for k, v in comp["justificativas"].items() if v)
+    projecao = (f"{r['nome_metodo']}" + (f" (cenário {r['cenario']})" if r["cenario"] else "")) if r["metodo"] else "digitada"
+    return {
+        "title": "Demonstrativo de Receitas Projetadas",
+        "subject": f"{comp['tipo']['valor'].capitalize()} v{comp['tipo']['versao']} - {comp['identificacao']['cliente']}",
+        "keywords": f"CNAE {cn['codigo'] or '-'}; projeção {projecao}; textos {niveis}",
+        "description": f"Gerado sobre o modelo BNB {comp['modelo']['versao']} sem alteração do conteúdo institucional. "
+                       f"Projeção: {projecao}. Justificativas: {niveis}.",
+        "creator": "Sistema de Demonstrativo de Receitas Projetadas",
+    }

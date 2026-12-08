@@ -20,7 +20,9 @@ from app.calculo import projecao as proj
 from app.calculo.motor import ZERO, distribuir_uniforme
 from app.core.auditoria import definir_contexto
 from app.demonstrativo import servico
+from app.excel import institucional
 from app.excel.gerador import gerar
+from app.excel.mapa import carregar_mapa
 from app.models import (SECOES, Demonstrativo, DocumentoGerado, Empresa, EmpresaCnae, HistoricoAlteracao, Profissional,
                         SazonalidadeCnae, Usuario)
 from app.validacao.demonstrativo import DemonstrativoInvalido
@@ -30,6 +32,7 @@ EditorDep = Annotated[Usuario, Depends(exigir_papel("admin", "contador"))]
 AprovadorDep = Annotated[Usuario, Depends(exigir_papel("admin", "contador", "revisor"))]
 # Fatores de sazonalidade alteram valores financeiros: quem aprova é admin ou revisor, não quem digita.
 RevisorDep = Annotated[Usuario, Depends(exigir_papel("admin", "revisor"))]
+AdminDep = Annotated[Usuario, Depends(exigir_papel("admin"))]
 
 Valor = Annotated[Decimal, Field(ge=0, max_digits=15, decimal_places=2)]
 
@@ -169,7 +172,7 @@ def _obter(sessao, demonstrativo_id: int) -> Demonstrativo:
 def _transicao(fn):
     try:
         return fn()
-    except servico.TransicaoInvalida as e:
+    except (servico.TransicaoInvalida, institucional.ConteudoInstitucionalAlterado) as e:
         raise HTTPException(409, str(e))
     except DemonstrativoInvalido as e:
         raise HTTPException(422, [p.__dict__ for p in e.pendencias])
@@ -332,10 +335,77 @@ def previa(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
     d = _obter(sessao, demonstrativo_id)
     dados = servico.dados_para_documento(d)
     with tempfile.TemporaryDirectory() as tmp:
-        r = gerar(dados, Path(tmp), nome="previa", formatos=("pdf",), validar_antes=False)
+        r = _transicao(lambda: gerar(dados, Path(tmp), nome="previa", formatos=("pdf",), validar_antes=False,
+                                     autorizadas=servico.autorizacoes_modelo(sessao),
+                                     propriedades=servico.propriedades_arquivo(servico.composicao(sessao, d))))
         conteudo = r.arquivos["pdf"].caminho.read_bytes()
     return Response(conteudo, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="previa_{d.id}.pdf"'})
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/composicao")
+def composicao(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep) -> dict:
+    """De onde vem cada parte do documento (cadastro, CNAE, produtos, projeção/cenário, justificativas
+    por nível, conteúdo institucional). É o que fica gravado em cada emissão."""
+    d = _obter(sessao, demonstrativo_id)
+    comp = servico.composicao(sessao, d)
+    comp["modelo"].update(_situacao_modelo(sessao, resumida=True))
+    return comp
+
+
+@rotas.get("/documentos/{documento_id}/composicao")
+def composicao_emitida(documento_id: int, sessao: SessaoDep, _: UsuarioDep) -> dict:
+    doc = sessao.get(DocumentoGerado, documento_id)
+    if not doc:
+        raise HTTPException(404, "Documento não encontrado.")
+    return doc.composicao or {}
+
+
+def _situacao_modelo(sessao, resumida: bool = False) -> dict:
+    from app.models import AutorizacaoModelo
+    mapa = carregar_mapa()
+    ref = mapa.dados["impressao_digital_institucional"]
+    atual_ass, atual = institucional.do_modelo(mapa)
+    autorizacoes = sessao.scalars(select(AutorizacaoModelo).order_by(AutorizacaoModelo.id.desc())).all()
+    autorizada = atual == ref or atual in {a.impressao_digital for a in autorizacoes}
+    saida = {"versao": mapa.dados["versao_modelo"], "impressao_referencia": ref, "impressao_atual": atual,
+             "integro": atual == ref, "autorizado": autorizada}
+    if resumida:
+        return saida
+    saida["diferencas"] = institucional.diferencas(institucional.referencia(mapa), atual_ass, limite=200)
+    nomes = {x.id: x.nome for x in sessao.scalars(select(Usuario))}
+    saida.update({
+        "textos": institucional.textos_institucionais(mapa),
+        "correcoes": mapa.dados["correcoes_aplicadas"], "removidos": mapa.dados["removidos_na_conversao"],
+        "autorizacoes": [{"impressao_digital": a.impressao_digital, "motivo": a.motivo, "autorizado_por": nomes.get(a.autorizado_por),
+                          "autorizado_em": a.autorizado_em, "diferencas": a.diferencas} for a in autorizacoes]})
+    return saida
+
+
+@rotas.get("/modelo-bnb")
+def modelo_bnb(sessao: SessaoDep, _: UsuarioDep) -> dict:
+    """Situação do conteúdo institucional do modelo: íntegro, alterado e autorizado, ou bloqueado."""
+    return _situacao_modelo(sessao)
+
+
+class AutorizarEntrada(BaseModel):
+    motivo: str = Field(min_length=10, max_length=2000)
+
+
+@rotas.post("/modelo-bnb/autorizar")
+def autorizar_modelo(dados: AutorizarEntrada, sessao: SessaoDep, u: AdminDep) -> dict:
+    """Administrador autoriza o conteúdo institucional atual do modelo (ex.: nova versão do BNB)."""
+    from app.models import AutorizacaoModelo
+    sit = _situacao_modelo(sessao, resumida=True)
+    if sit["autorizado"]:
+        raise HTTPException(409, "O conteúdo institucional atual já está autorizado; nada a autorizar.")
+    mapa = carregar_mapa()
+    atual_ass, _ = institucional.do_modelo(mapa)
+    dif = institucional.diferencas(institucional.referencia(mapa), atual_ass, limite=200)
+    sessao.add(AutorizacaoModelo(versao_modelo=mapa.dados["versao_modelo"], impressao_digital=sit["impressao_atual"],
+                                 motivo=dados.motivo, diferencas=dif, autorizado_por=u.id))
+    sessao.commit()
+    return _situacao_modelo(sessao)
 
 
 @rotas.get("/documentos/{documento_id}")

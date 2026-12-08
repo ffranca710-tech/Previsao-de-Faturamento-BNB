@@ -8,6 +8,7 @@ import Biblioteca from './telas/Biblioteca'
 import Usuarios from './telas/Usuarios'
 import Empresas from './telas/Empresas'
 import TabelaCnae from './telas/TabelaCnae'
+import ModeloBNB from './telas/ModeloBNB'
 
 function rotaAtual() { return location.hash.replace(/^#\/?/, '') }
 
@@ -34,12 +35,13 @@ export default function App() {
           <a href="#/empresas">Empresas</a>
           <a href="#/cnae">Tabela CNAE</a>
           <a href="#/cadastros">Profissionais e sazonalidade</a>
+          <a href="#/modelo">Modelo BNB</a>
           <a href="#/usuarios">{eu?.papel === 'admin' ? 'Usuários' : 'Minha senha'}</a>
           <button className="link" onClick={() => { sessao.sair(); setLogado(false) }}>Sair</button>
         </nav>
       </header>
       <main>
-        {m ? <Editor id={Number(m[1])} key={m[1]} /> : rota === 'cadastros' ? <Cadastros /> : rota === 'empresas' ? <Empresas /> : rota === 'cnae' ? <TabelaCnae eu={eu} /> : rota === 'biblioteca' ? <Biblioteca /> : rota === 'usuarios' && eu ? <Usuarios eu={eu} /> : <Lista />}
+        {m ? <Editor id={Number(m[1])} key={m[1]} /> : rota === 'cadastros' ? <Cadastros /> : rota === 'empresas' ? <Empresas /> : rota === 'cnae' ? <TabelaCnae eu={eu} /> : rota === 'biblioteca' ? <Biblioteca /> : rota === 'modelo' ? <ModeloBNB eu={eu} /> : rota === 'usuarios' && eu ? <Usuarios eu={eu} /> : <Lista />}
       </main>
     </div>
   )

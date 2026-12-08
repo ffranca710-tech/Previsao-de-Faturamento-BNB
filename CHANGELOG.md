@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.4.0 · 08/12/2026 · Etapa 4 complementada: gerador integrado do demonstrativo
+- Composição do documento: cada parte do documento do BNB ligada à sua origem (cadastro, CNAE,
+  produtos, método e cenário da projeção com premissas, justificativas com origem, nível e
+  aprovação). Mostrada na revisão, gravada em cada emissão e nas propriedades do .xlsx/PDF.
+- Conteúdo institucional protegido: impressão digital do modelo e comparação célula a célula de cada
+  documento gerado (original e retificadora); modelo alterado bloqueia a geração até autorização de
+  administrador, com motivo e lista de diferenças (tela Modelo BNB, tabela `autorizacao_modelo`).
+- Comparação com a planilha original (`scripts/comparar_original.py`): em branco e preenchido com os
+  mesmos dados, 0 pixel diferente; célula a célula, só as 3 correções aprovadas (coluna B).
+- Migração 0006. 7 testes novos; e2e cobre composição e tela Modelo BNB.
+
 ## 1.3.0 · 07/12/2026 · Etapa 3 complementada: projetor financeiro de 12 meses
 - Métodos com os nomes pedidos: constante, progressiva, implantação gradual, sazonal e
   **personalizada** (nova: participação de cada mês em % ou pesos). Os códigos antigos continuam aceitos.

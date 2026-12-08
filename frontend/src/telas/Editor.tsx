@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type CampoQuestionario, type Demonstrativo, type GeracaoIA, type Historico, type NivelTexto, type Profissional,
+import { api, type Composicao, type CampoQuestionario, type Demonstrativo, type GeracaoIA, type Historico, type NivelTexto, type Profissional,
   type Questionarios, type Sugestao, type UsoIA } from '../api'
 import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS, valorHistorico } from '../formato'
 import CampoCnae from './CampoCnae'
@@ -268,6 +268,38 @@ function Textos({ d, editavel, executar }: Props) {
   )
 }
 
+const NIVEIS_TEXTO: Record<string, string> = { sintetico: 'Sintético', tecnico: 'Técnico', completo: 'Completo' }
+const ORIGEM: Record<string, string> = { ia: 'IA (revisado)', biblioteca: 'Biblioteca', manual: 'Digitado' }
+
+/** De onde vem cada parte do documento do BNB. É o que fica gravado em cada emissão. */
+function ComposicaoDocumento({ d }: { d: Demonstrativo }) {
+  const [c, setC] = useState<Composicao | null>(null)
+  useEffect(() => { api.composicao(d.id).then(setC).catch(() => setC(null)) }, [d])
+  if (!c) return null
+  const r = c.receitas
+  return (
+    <details className="composicao" open>
+      <summary>Composição do documento ({c.tipo.valor === 'original' ? 'Original' : 'Retificadora'}, versão {c.tipo.versao})</summary>
+      <table>
+        <thead><tr><th>Parte do documento BNB</th><th>Células</th><th>Origem no sistema</th></tr></thead>
+        <tbody>
+          <tr><td>Tipo: {c.tipo.valor === 'original' ? 'Original' : 'Retificadora'}</td><td>{c.tipo.celula}</td><td>Versão {c.tipo.versao} do demonstrativo</td></tr>
+          <tr><td>Cliente, CNPJ/CPF, município, data, atividade e profissional</td><td>{c.identificacao.celulas}</td>
+            <td>Cadastro da empresa e do profissional · CNAE {c.cnae.codigo ?? 'não informado'}{c.cnae.descricao ? ` – ${c.cnae.descricao}` : ''}{c.cnae.secundarios.length ? ` (+${c.cnae.secundarios.length} secundário(s))` : ''}</td></tr>
+          <tr><td>Representantes da empresa</td><td>{c.representantes.celulas}</td><td>Cadastro da empresa ({c.representantes.quantidade})</td></tr>
+          <tr><td>Produtos e serviços</td><td>{c.produtos.celulas}</td><td>{c.produtos.itens.length} item(ns), total R$ {moeda(c.produtos.total)}</td></tr>
+          <tr><td>Receitas dos 12 meses</td><td>{r.celulas}</td><td>{r.metodo ? `Projetor: ${r.nome_metodo}` : 'Digitadas'}{r.cenario ? ` · cenário ${r.cenario}` : ''}
+            {r.premissas ? ` (quantidade ${moeda(r.premissas.variacao_quantidade)}%, preço ${moeda(r.premissas.variacao_preco)}%)` : ''} · total R$ {moeda(r.total)} · diferença {moeda(r.diferenca_produtos)}</td></tr>
+          {SECOES.map((s) => { const j = c.justificativas[s.chave]; return <tr key={s.chave}><td>{s.titulo}</td><td></td>
+            <td>{j ? `${ORIGEM[j.origem] ?? j.origem} · nível ${j.nivel ? NIVEIS_TEXTO[j.nivel] : 'não definido'} · ${STATUS[j.status] ?? j.status}${j.aprovado_por ? ` por ${j.aprovado_por}` : ''} · ${j.caracteres} caracteres` : 'Sem texto'}</td></tr> })}
+          <tr><td>Títulos, declaração, observações, local/data e assinaturas</td><td>C2:N91 (fixo)</td>
+            <td>{c.institucional.fonte} (versão {c.institucional.versao}) · {c.modelo.integro ? 'íntegro' : c.modelo.autorizado ? 'alteração autorizada' : 'ALTERADO SEM AUTORIZAÇÃO'}</td></tr>
+        </tbody>
+      </table>
+    </details>
+  )
+}
+
 function Revisao({ d, executar }: Props) {
   const [previa, setPrevia] = useState('')
   const [carregando, setCarregando] = useState(false)
@@ -291,6 +323,7 @@ function Revisao({ d, executar }: Props) {
       {erros.length > 0 && <><h4>Pendências que impedem a aprovação</h4><ul className="erro">{erros.map((p, i) => <li key={i}><strong>{p.campo}</strong>: {p.mensagem}</li>)}</ul></>}
       {avisos.length > 0 && <><h4>Avisos</h4><ul className="aviso">{avisos.map((p, i) => <li key={i}><strong>{p.campo}</strong>: {p.mensagem}</li>)}</ul></>}
       {!erros.length && d.status === 'rascunho' && <p className="ok">Tudo certo para aprovar.</p>}
+      <ComposicaoDocumento d={d} />
       <div className="linha">
         <button className="secundario" onClick={verPrevia} disabled={carregando}>{carregando ? 'Gerando prévia…' : 'Ver prévia do PDF'}</button>
         {d.status === 'rascunho' && <button disabled={erros.length > 0} onClick={() => executar(() => api.aprovar(d.id), 'Demonstrativo aprovado.')}>Aprovar demonstrativo</button>}

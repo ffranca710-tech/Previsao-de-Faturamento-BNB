@@ -18,6 +18,25 @@ export type CampoQuestionario = { chave: string; rotulo: string; tipo: 'texto' |
 export type Questionarios = { secoes: Record<string, CampoQuestionario[]>; niveis: Record<NivelTexto, string> }
 export type Verificacao = { numeros_sem_fonte: string[]; lacunas: string[]; caracteres: number; limite: number; sem_dados_da_secao: boolean }
 export type Documento = { id: number; tipo: 'xlsx' | 'pdf' | 'xls'; sha256: string; versao_modelo_bnb: string; gerado_em: string }
+export type JustificativaComp = { nivel: string | null; origem: string; status: string; aprovado_por: string | null; aprovado_em: string | null; caracteres: number } | null
+export type Composicao = {
+  tipo: { valor: string; versao: number; celula: string }
+  identificacao: { cliente: string; documento: string; municipio_uf: string; data: string | null; atividade: string; profissional: string | null; celulas: string }
+  cnae: { codigo: string | null; descricao: string | null; secundarios: { codigo: string; descricao: string | null }[] }
+  representantes: { quantidade: number; celulas: string }
+  produtos: { itens: { nome: string; valor_total: string | null }[]; total: string | null; celulas: string }
+  receitas: { total: string | null; diferenca_produtos: string | null; metodo: string | null; nome_metodo: string | null; descricao: string | null
+    cenario: string | null; premissas: { variacao_quantidade: string; variacao_preco: string; justificativa: string | null } | null; fonte: string; celulas: string }
+  justificativas: Record<string, JustificativaComp>
+  institucional: { fonte: string; versao: string; itens: string }
+  modelo: { versao: string; impressao_digital: string | null; integro?: boolean; autorizado?: boolean; impressao_atual?: string }
+}
+export type SituacaoModelo = {
+  versao: string; impressao_referencia: string; impressao_atual: string; integro: boolean; autorizado: boolean; diferencas: string[]
+  textos: { celula: string; texto: string; formula: boolean }[]
+  correcoes: { celula: string; original: string | null; corrigido: string; motivo: string }[]; removidos: string[]
+  autorizacoes: { impressao_digital: string; motivo: string; autorizado_por: string | null; autorizado_em: string; diferencas: string[] }[]
+}
 export type Versao = {
   numero: number; tipo: 'original' | 'retificadora'; data_demonstrativo: string | null; atividade: string | null
   cnae: string | null; itens: Item[]; receitas_mensais: (string | null)[]; textos: Record<string, Texto>
@@ -205,5 +224,8 @@ export const api = {
   criarUsuario: (u: unknown) => json<Usuario>('POST', '/usuarios', u),
   alterarUsuario: (id: number, u: unknown) => json<Usuario>('PUT', `/usuarios/${id}`, u),
   trocarSenha: async (senha_atual: string, senha_nova: string) => { await req('POST', '/auth/senha', { senha_atual, senha_nova }) },
+  composicao: (id: number) => json<Composicao>('GET', `/demonstrativos/${id}/composicao`),
+  modeloBnb: () => json<SituacaoModelo>('GET', '/modelo-bnb'),
+  autorizarModelo: (motivo: string) => json<SituacaoModelo>('POST', '/modelo-bnb/autorizar', { motivo }),
   arquivo: async (url: string) => URL.createObjectURL(await (await req('GET', url)).blob()),
 }
