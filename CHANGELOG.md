@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.5.0 · 08/12/2026 · Etapa 5 complementada: arquivos Excel e PDF
+- Conferência dos arquivos exportados: cada .xlsx, PDF e .xls é reaberto do disco e conferido
+  (fórmulas, campos, valores, formatação, mesclagens, área e configuração de impressão, proteção,
+  linhas ocultas, recálculo ao centavo; PDF com 1 página A4, fontes incorporadas e texto de cada campo
+  e valor). Falhou, não é entregue. Resultado gravado em cada documento e mostrado na tela.
+- Prévia antes da emissão: Excel, PDF e imagem da página, já conferidos, sem registrar emissão.
+- Downloads: arquivos de todas as versões com tamanho e conferência; pacote .zip por versão com
+  composição, conferência e LEIA-ME com SHA-256.
+- Metadados dos arquivos não herdam mais o autor do arquivo de origem do modelo.
+- Migração 0007; dependência nova pypdf. 7 testes novos; e2e cobre prévia, conferência e pacote.
+
 ## 1.4.1 · 08/12/2026 · Data do demonstrativo em dia/mês/ano
 - K11 (data do demonstrativo) passa a ser impressa como dia/mês/ano (08/12/2026); no modelo do BNB
   saía mês/dia/ano (12/8/2026). Mudança de formato autorizada por Fernando França em 08/12/2026,

@@ -118,3 +118,13 @@ p.conferencia { font-size: 14px; }
 .composicao summary { cursor: pointer; font-weight: 500; color: var(--bnb); }
 .composicao td:nth-child(2) { white-space: nowrap; color: #666; font-size: 13px; }
 .modelo-bnb code { font-size: 12px; }
+
+/* Etapa 5: prévia, conferência e downloads */
+.previa-bloco { border-left: 3px solid var(--bnb); padding-left: 12px; margin: 12px 0; }
+.previa-imagem { width: 100%; max-width: 794px; border: 1px solid #ccc; box-shadow: 0 1px 4px rgba(0,0,0,.15); background: #fff; display: block; margin-top: 8px; }
+.conferencia-arquivos { margin: 8px 0; }
+.conferencia-arquivos summary { cursor: pointer; font-weight: 500; }
+.conferencia-arquivos.ok summary { color: #1b6e2a; }
+.conferencia-arquivos.erro summary, .conferencia-arquivos tr.falha { color: #b3261e; }
+.conferencia-arquivos td:first-child { white-space: nowrap; color: #555; }
+.versao-docs { margin-bottom: 14px; }

@@ -141,11 +141,28 @@ O contador de caracteres avisa quando o texto passa do que cabe na caixa do mode
    (origem, nível sintético/técnico/completo e quem aprovou). Essa composição fica gravada em cada
    emissão e também nas propriedades do .xlsx e do PDF (título, assunto e palavras-chave), sem
    alterar a página.
-3. **Ver prévia do PDF** mostra o documento como sairá.
+3. **Gerar prévia** monta o Excel e o PDF do jeito que vão sair, reabre os dois e confere tudo
+   (ver abaixo). Aparecem a imagem da página, o botão **Abrir PDF da prévia**, o botão **Baixar
+   Excel da prévia** e o resultado da conferência. A prévia pode ser gerada mesmo com pendências e
+   não conta como emissão (os arquivos saem com o nome PREVIA_...).
 4. **Aprovar demonstrativo** trava o conteúdo (para alterar, use **Reabrir** com o motivo).
-5. **Emitir documentos** gera o .xlsx e o PDF (e o .xls, se marcado), cada um com código SHA-256
-   para conferência. Baixe os arquivos na mesma tela.
+5. **Emitir documentos** gera o .xlsx e o PDF (e o .xls, se marcado), cada um com código SHA-256.
+   Antes de entregar, o sistema reabre cada arquivo e confere: fórmulas do modelo, cada campo e
+   valor, formatação, bordas, mesclagens, área de impressão (A4, 1 página), proteção com só os
+   campos de preenchimento editáveis, recálculo dos totais ao centavo e, no PDF, página A4, fontes
+   incorporadas e o texto de cada campo e valor. Se alguma verificação falhar, o arquivo não é
+   entregue. Em **Documentos emitidos** ficam os arquivos de todas as versões (original e
+   retificadoras), com tamanho, resultado da conferência e **Baixar**; **Baixar pacote (.zip)** traz
+   os arquivos da versão, a composição, a conferência e um LEIA-ME com os códigos SHA-256.
 6. **Histórico de alterações** mostra quem mudou o quê, quando, valores antes e depois e o motivo.
+
+### 3.6 O Excel exportado
+O .xlsx é o próprio modelo do BNB preenchido: fórmulas vivas (total dos meses, valor total de cada
+item, local e data, rodapés de assinatura), formatação, bordas, células mescladas e área de
+impressão do original. Como no arquivo do banco, a planilha é protegida: os campos de
+preenchimento podem ser editados direto no Excel e os totais recalculam; títulos, fórmulas e
+declaração ficam travados. Para mudar dados de forma registrada, prefira editar no sistema e emitir
+uma retificadora.
 
 ## 4. Retificadora
 Depois de emitido, o demonstrativo não muda. Para corrigir, informe o motivo e clique em

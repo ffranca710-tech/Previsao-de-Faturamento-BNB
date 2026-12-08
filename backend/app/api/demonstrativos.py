@@ -20,7 +20,7 @@ from app.calculo import projecao as proj
 from app.calculo.motor import ZERO, distribuir_uniforme
 from app.core.auditoria import definir_contexto
 from app.demonstrativo import servico
-from app.excel import institucional
+from app.excel import conferencia, institucional
 from app.excel.gerador import gerar
 from app.excel.mapa import carregar_mapa
 from app.models import (SECOES, Demonstrativo, DocumentoGerado, Empresa, EmpresaCnae, HistoricoAlteracao, Profissional,
@@ -95,6 +95,14 @@ class DocumentoSaida(BaseModel):
     sha256: str
     versao_modelo_bnb: str
     gerado_em: datetime
+    conferencia_ok: bool | None = None
+    verificacoes: int | None = None
+
+    @classmethod
+    def de(cls, x) -> "DocumentoSaida":
+        c = x.conferencia or {}
+        return cls(id=x.id, tipo=x.tipo, sha256=x.sha256, versao_modelo_bnb=x.versao_modelo_bnb, gerado_em=x.gerado_em,
+                   conferencia_ok=c.get("ok"), verificacoes=c.get("total"))
 
 
 class VersaoSaida(BaseModel):
@@ -158,7 +166,7 @@ def _saida(sessao, d: Demonstrativo) -> DemonstrativoSaida:
             textos={t.secao: TextoSaida.model_validate(t) for t in v.textos},
             informacoes=servico.informacoes(v),
             total_produtos=tp, total_meses=tm, diferenca=tm - tp, motivo_diferenca=v.motivo_diferenca,
-            hash_conteudo=v.hash_conteudo, documentos=[DocumentoSaida.model_validate(x) for x in docs]),
+            hash_conteudo=v.hash_conteudo, documentos=[DocumentoSaida.de(x) for x in docs]),
         pendencias=[Pend(**p.__dict__) for p in servico.pendencias(d)])
 
 
@@ -174,6 +182,8 @@ def _transicao(fn):
         return fn()
     except (servico.TransicaoInvalida, institucional.ConteudoInstitucionalAlterado) as e:
         raise HTTPException(409, str(e))
+    except conferencia.ArquivoReprovado as e:
+        raise HTTPException(422, {"mensagem": str(e), "conferencia": e.conferencia.resumo()})
     except DemonstrativoInvalido as e:
         raise HTTPException(422, [p.__dict__ for p in e.pendencias])
 
@@ -341,6 +351,91 @@ def previa(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
         conteudo = r.arquivos["pdf"].caminho.read_bytes()
     return Response(conteudo, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="previa_{d.id}.pdf"'})
+
+
+@rotas.post("/demonstrativos/{demonstrativo_id}/previa")
+def gerar_previa(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep) -> dict:
+    """Prévia antes da emissão: Excel, PDF e imagem da página, já reabertos e conferidos."""
+    d = _obter(sessao, demonstrativo_id)
+    return _transicao(lambda: servico.gerar_previa(sessao, d))
+
+
+TIPOS_ARQUIVO = {"pdf": "application/pdf", "xls": "application/vnd.ms-excel", "png": "image/png", "zip": "application/zip",
+                 "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/previa/{tipo}")
+def arquivo_previa(demonstrativo_id: int, tipo: str, sessao: SessaoDep, _: UsuarioDep):
+    d = _obter(sessao, demonstrativo_id)
+    if tipo not in ("pdf", "xlsx", "png"):
+        raise HTTPException(404, "Tipo de prévia desconhecido.")
+    caminho = servico.pasta_previa(d) / f"previa.{tipo}"
+    if not caminho.exists():
+        raise HTTPException(404, "Gere a prévia primeiro.")
+    v = servico.versao_atual(d)
+    return FileResponse(caminho, media_type=TIPOS_ARQUIVO[tipo],
+                        filename=f"PREVIA_demonstrativo_{d.id}_v{v.numero}_{v.tipo}.{tipo}",
+                        headers={"Cache-Control": "no-store"})
+
+
+class DocumentoVersaoSaida(DocumentoSaida):
+    versao: int
+    versao_tipo: str
+    tamanho: int | None = None
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/documentos", response_model=list[DocumentoVersaoSaida])
+def documentos_todas_versoes(demonstrativo_id: int, sessao: SessaoDep, _: UsuarioDep):
+    """Arquivos emitidos de todas as versões (original e retificadoras), mais recentes primeiro."""
+    d = _obter(sessao, demonstrativo_id)
+    versoes = {v.id: v for v in d.versoes}
+    docs = sessao.scalars(select(DocumentoGerado).where(DocumentoGerado.versao_id.in_(versoes))
+                          .order_by(DocumentoGerado.id.desc())).all()
+    return [DocumentoVersaoSaida(**DocumentoSaida.de(x).model_dump(), versao=versoes[x.versao_id].numero,
+                                 versao_tipo=versoes[x.versao_id].tipo,
+                                 tamanho=Path(x.caminho).stat().st_size if Path(x.caminho).exists() else None)
+            for x in docs]
+
+
+@rotas.get("/documentos/{documento_id}/conferencia")
+def conferencia_documento(documento_id: int, sessao: SessaoDep, _: UsuarioDep) -> dict:
+    doc = sessao.get(DocumentoGerado, documento_id)
+    if not doc:
+        raise HTTPException(404, "Documento não encontrado.")
+    return doc.conferencia or {}
+
+
+@rotas.get("/demonstrativos/{demonstrativo_id}/versoes/{numero}/pacote.zip")
+def pacote(demonstrativo_id: int, numero: int, sessao: SessaoDep, _: UsuarioDep):
+    """Todos os arquivos emitidos de uma versão + composição, conferência e códigos SHA-256."""
+    import io
+    import json
+    import zipfile
+    d = _obter(sessao, demonstrativo_id)
+    v = next((x for x in d.versoes if x.numero == numero), None)
+    if v is None:
+        raise HTTPException(404, "Versão não encontrada.")
+    docs = sessao.scalars(select(DocumentoGerado).where(DocumentoGerado.versao_id == v.id)).all()
+    if not docs:
+        raise HTTPException(404, "Esta versão ainda não foi emitida.")
+    buf = io.BytesIO()
+    leia = [f"Demonstrativo de Receitas Projetadas nº {d.id}, versão {v.numero} ({v.tipo})",
+            f"Modelo BNB {docs[0].versao_modelo_bnb}. Emitido em {docs[0].gerado_em:%d/%m/%Y %H:%M} (UTC).", "",
+            "Arquivos e SHA-256 (confira com: sha256sum <arquivo>):"]
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for x in docs:
+            caminho = Path(x.caminho)
+            if not caminho.exists():
+                raise HTTPException(410, f"Arquivo {caminho.name} não está mais no servidor.")
+            z.write(caminho, caminho.name)
+            c = x.conferencia or {}
+            leia.append(f"  {x.sha256}  {caminho.name}  (conferência: {c.get('aprovadas', '?')}/{c.get('total', '?')})")
+        z.writestr("composicao.json", json.dumps(docs[0].composicao or {}, ensure_ascii=False, indent=1, default=str))
+        z.writestr("conferencia.json", json.dumps({x.tipo: x.conferencia for x in docs}, ensure_ascii=False, indent=1))
+        z.writestr("LEIA-ME.txt", "\n".join(leia) + "\n")
+    nome = f"demonstrativo_{d.id}_v{v.numero}_{v.tipo}.zip"
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"'})
 
 
 @rotas.get("/demonstrativos/{demonstrativo_id}/composicao")

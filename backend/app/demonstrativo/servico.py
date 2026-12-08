@@ -180,9 +180,10 @@ def emitir(sessao: Session, d: Demonstrativo, usuario_id: int, formatos: tuple[s
     resultado = gerar(dados, pasta, nome=nome, formatos=formatos, autorizadas=autorizacoes_modelo(sessao),
                       propriedades=propriedades_arquivo(comp))
     comp["modelo"]["impressao_digital"] = resultado.impressao_digital
+    resumo = resultado.conferencia.resumo() if resultado.conferencia else None
     docs = [DocumentoGerado(versao_id=v.id, tipo=tipo, caminho=str(a.caminho), sha256=a.sha256,
                             versao_modelo_bnb=resultado.versao_modelo.replace("/", "-")[:10], gerado_por=usuario_id,
-                            composicao=comp)
+                            composicao=comp, conferencia=_conferencia_do_arquivo(resumo, tipo))
             for tipo, a in resultado.arquivos.items()]
     sessao.add_all(docs)
     d.status = "emitido"
@@ -563,3 +564,47 @@ def propriedades_arquivo(comp: dict) -> dict[str, str]:
                        f"Projeção: {projecao}. Justificativas: {niveis}.",
         "creator": "Sistema de Demonstrativo de Receitas Projetadas",
     }
+
+
+# ---------------------------------------------------------------- arquivos exportados (Etapa 5)
+
+def _conferencia_do_arquivo(resumo: dict | None, tipo: str) -> dict | None:
+    """Verificações do próprio arquivo; o PDF leva também as da planilha que o originou."""
+    if not resumo:
+        return None
+    tipos = {tipo, "xlsx"} if tipo == "pdf" else {tipo}
+    itens = [i for i in resumo["itens"] if i["arquivo"] in tipos]
+    return {"ok": all(i["ok"] for i in itens), "total": len(itens), "aprovadas": sum(i["ok"] for i in itens),
+            "itens": itens}
+
+
+def pasta_previa(d: Demonstrativo) -> Path:
+    return Path(config().pasta_documentos) / "previas" / f"demonstrativo-{d.id}"
+
+
+def gerar_previa(sessao: Session, d: Demonstrativo) -> dict:
+    """Prévia antes da emissão: .xlsx, .pdf e imagem da página, conferidos como na emissão,
+    mas sem bloquear (o demonstrativo pode estar incompleto) e sem registrar emissão."""
+    import shutil
+    import subprocess
+    import tempfile
+    from app.excel import libreoffice
+    pasta = pasta_previa(d)
+    shutil.rmtree(pasta, ignore_errors=True)
+    pasta.mkdir(parents=True)
+    dados = dados_para_documento(d)
+    r = gerar(dados, pasta, nome="previa", formatos=("xlsx", "pdf"), validar_antes=False,
+              autorizadas=autorizacoes_modelo(sessao), propriedades=propriedades_arquivo(composicao(sessao, d)),
+              exigir_conferencia=False)
+    filtro = 'png:draw_png_Export:{"PixelWidth":{"type":"long","value":"1588"},"PixelHeight":{"type":"long","value":"2246"}}'
+    with tempfile.TemporaryDirectory() as perfil:
+        subprocess.run(["soffice", libreoffice.perfil(perfil), "--headless", "--convert-to", filtro,
+                        "--outdir", str(pasta), str(r.arquivos["pdf"].caminho)], check=True, capture_output=True,
+                       timeout=180)
+    erros = [p.__dict__ for p in pendencias(d) if p.nivel == "erro"]
+    resumo = r.conferencia.resumo()
+    info = {"versao": versao_atual(d).numero, "tipo": versao_atual(d).tipo,
+            "gerada_em": datetime.now(timezone.utc).isoformat(), "conferencia": resumo, "pendencias": erros,
+            "arquivos": ["pdf", "xlsx", "png"], "pronta_para_emitir": not erros and resumo["ok"]}
+    (pasta / "previa.json").write_text(json.dumps(info, ensure_ascii=False, default=str), encoding="utf-8")
+    return info

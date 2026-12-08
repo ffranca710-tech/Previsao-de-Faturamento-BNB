@@ -358,6 +358,7 @@ class DocumentoGerado(Base):
     gerado_por: Mapped[int | None] = mapped_column(ForeignKey("usuario.id"))
     gerado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
     composicao: Mapped[dict | None] = mapped_column(JSON)     # de onde veio cada parte do documento
+    conferencia: Mapped[dict | None] = mapped_column(JSON)    # verificações feitas reabrindo o arquivo exportado
 
 
 class AutorizacaoModelo(Base):

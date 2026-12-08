@@ -25,6 +25,7 @@ import openpyxl
 
 from app.calculo.motor import CENTAVO, conferir
 from app.demonstrativo.dados import DadosDemonstrativo
+from app.excel import conferencia as conf_arquivos
 from app.excel import institucional
 from app.excel.mapa import MapaCelulas, carregar_mapa
 from app.excel.preencher import preencher
@@ -51,6 +52,7 @@ class ResultadoGeracao:
     avisos: list[Pendencia] = field(default_factory=list)
     versao_modelo: str = ""
     impressao_digital: str = ""
+    conferencia: "conf_arquivos.Conferencia | None" = None
 
 
 def _sha(caminho: Path) -> str:
@@ -76,7 +78,8 @@ def linhas_a_ocultar(indicadores: dict[int, object], mapa: MapaCelulas) -> list[
 def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
           formatos: tuple[str, ...] = ("xlsx", "pdf"), mapa: MapaCelulas | None = None,
           validar_antes: bool = True, autorizadas: set[str] | None = None,
-          propriedades: dict[str, str] | None = None) -> ResultadoGeracao:
+          propriedades: dict[str, str] | None = None, conferir_saida: bool = True,
+          exigir_conferencia: bool = True) -> ResultadoGeracao:
     """validar_antes=False existe só para a prévia e o teste de fidelidade com dados históricos do BNB.
     autorizadas: impressões digitais do conteúdo institucional autorizadas por administrador.
     propriedades: metadados do arquivo (título, assunto, palavras-chave, descrição); não aparecem na página."""
@@ -114,6 +117,9 @@ def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
         ws.row_dimensions[r].hidden = r in ocultas
     wb.calculation.fullCalcOnLoad = True           # Excel recalcula ao abrir
     institucional.conferir_documento(ws, mapa, referencia)   # de novo, já com as linhas ocultas
+    # Metadados: nunca herdar autor/último editor do arquivo de origem do modelo.
+    wb.properties.creator = "Sistema de Demonstrativo de Receitas Projetadas"
+    wb.properties.lastModifiedBy = "Sistema de Demonstrativo de Receitas Projetadas"
     for chave, valor in (propriedades or {}).items():
         setattr(wb.properties, chave, valor[:1000])
 
@@ -130,8 +136,15 @@ def gerar(dados: DadosDemonstrativo, destino: Path, nome: str = "demonstrativo",
             final = destino / f"{nome}.xls"
             shutil.move(xls, final)
         arquivos["xls"] = Arquivo(final, _sha(final))
+    conferido = None
+    if conferir_saida:   # reabre cada arquivo do disco e confere cálculos, valores, campos e impressão
+        conferido = conf_arquivos.conferir_arquivos({k: a.caminho for k, a in arquivos.items()}, dados, mapa, ocultas)
+        if exigir_conferencia and not conferido.ok:
+            for a in arquivos.values():
+                a.caminho.unlink(missing_ok=True)
+            raise conf_arquivos.ArquivoReprovado(conferido)
     if "xlsx" not in formatos:
         xlsx.unlink()
         del arquivos["xlsx"]
     return ResultadoGeracao(arquivos, ocultas, conf.total_produtos, conf.total_meses, avisos,
-                            mapa.dados["versao_modelo"], digital)
+                            mapa.dados["versao_modelo"], digital, conferido)

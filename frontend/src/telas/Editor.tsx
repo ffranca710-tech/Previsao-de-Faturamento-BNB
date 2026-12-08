@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Composicao, type CampoQuestionario, type Demonstrativo, type GeracaoIA, type Historico, type NivelTexto, type Profissional,
+import { api, type Composicao, type ConferenciaArquivos, type DocumentoVersao, type Previa, type CampoQuestionario, type Demonstrativo, type GeracaoIA, type Historico, type NivelTexto, type Profissional,
   type Questionarios, type Sugestao, type UsoIA } from '../api'
 import { lacunas, moeda, NIVEL, paraDecimal, SECOES, STATUS, valorHistorico } from '../formato'
 import CampoCnae from './CampoCnae'
@@ -300,23 +300,50 @@ function ComposicaoDocumento({ d }: { d: Demonstrativo }) {
   )
 }
 
+const ARQ: Record<string, string> = { xlsx: 'Excel (.xlsx)', pdf: 'PDF', xls: 'Excel 97-2003 (.xls)' }
+
+/** Resultado da conferência feita reabrindo os arquivos exportados. */
+function Conferencia({ c, titulo }: { c: ConferenciaArquivos; titulo: string }) {
+  const grupos = new Map<string, typeof c.itens>()
+  c.itens.forEach((v) => { const k = `${ARQ[v.arquivo] ?? v.arquivo} · ${v.grupo}`; grupos.set(k, [...(grupos.get(k) ?? []), v]) })
+  return (
+    <details className={`conferencia-arquivos ${c.ok ? 'ok' : 'erro'}`}>
+      <summary>{titulo}: {c.ok ? '✓' : '✖'} {c.aprovadas} de {c.total} verificações aprovadas</summary>
+      <table><thead><tr><th>Arquivo e grupo</th><th>Verificação</th><th></th></tr></thead>
+        <tbody>{[...grupos].flatMap(([g, itens]) => itens.map((v, i) => (
+          <tr key={g + i} className={v.ok ? '' : 'falha'}><td>{i === 0 ? g : ''}</td><td>{v.verificacao}{v.detalhe && !v.ok ? ` — ${v.detalhe}` : ''}</td><td>{v.ok ? '✓' : '✖'}</td></tr>)))}</tbody></table>
+    </details>
+  )
+}
+
 function Revisao({ d, executar }: Props) {
-  const [previa, setPrevia] = useState('')
+  const [previa, setPrevia] = useState<Previa | null>(null)
+  const [imagem, setImagem] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [formatos, setFormatos] = useState(['xlsx', 'pdf'])
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
-  async function verPrevia() {
+  const [docs, setDocs] = useState<DocumentoVersao[]>([])
+  const [conf, setConf] = useState<Record<number, ConferenciaArquivos>>({})
+  useEffect(() => { api.documentos(d.id).then(setDocs).catch(() => setDocs([])) }, [d])
+  async function gerarPrevia() {
     setCarregando(true); setErro('')
-    try { setPrevia(await api.arquivo(`/demonstrativos/${d.id}/previa.pdf`)) } catch (x) { setErro((x as Error).message) }
+    try {
+      const p = await api.gerarPrevia(d.id)
+      setPrevia(p); setImagem(await api.arquivo(`/demonstrativos/${d.id}/previa/png`))
+    } catch (x) { setErro((x as Error).message) }
     setCarregando(false)
   }
-  async function baixar(id: number, nome: string) {
-    const url = await api.arquivo(`/documentos/${id}`)
-    const a = document.createElement('a'); a.href = url; a.download = nome; a.click()
+  async function baixar(url: string, nome: string) {
+    const u = await api.arquivo(url)
+    const a = document.createElement('a'); a.href = u; a.download = nome; a.click()
   }
+  async function abrir(url: string) { window.open(await api.arquivo(url), '_blank') }
+  async function verConferencia(id: number) { if (!conf[id]) setConf({ ...conf, [id]: await api.conferencia(id) }) }
   const erros = d.pendencias.filter((p) => p.nivel === 'erro')
   const avisos = d.pendencias.filter((p) => p.nivel === 'aviso')
+  const versoes = [...new Set(docs.map((x) => x.versao))]
+  const nomeArq = (x: DocumentoVersao) => `demonstrativo_${d.id}_v${x.versao}_${x.versao_tipo}.${x.tipo}`
   return (
     <div className="cartao">
       <h3>Revisão</h3>
@@ -325,13 +352,13 @@ function Revisao({ d, executar }: Props) {
       {!erros.length && d.status === 'rascunho' && <p className="ok">Tudo certo para aprovar.</p>}
       <ComposicaoDocumento d={d} />
       <div className="linha">
-        <button className="secundario" onClick={verPrevia} disabled={carregando}>{carregando ? 'Gerando prévia…' : 'Ver prévia do PDF'}</button>
+        <button className="secundario" onClick={gerarPrevia} disabled={carregando}>{carregando ? 'Gerando e conferindo a prévia…' : 'Gerar prévia'}</button>
         {d.status === 'rascunho' && <button disabled={erros.length > 0} onClick={() => executar(() => api.aprovar(d.id), 'Demonstrativo aprovado.')}>Aprovar demonstrativo</button>}
         {d.status === 'aprovado' && <>
           {(['xlsx', 'pdf', 'xls'] as const).map((f) => (
             <label key={f} className="check"><input type="checkbox" checked={formatos.includes(f)}
               onChange={(e) => setFormatos(e.target.checked ? [...formatos, f] : formatos.filter((x) => x !== f))} />.{f}</label>))}
-          <button onClick={() => executar(() => api.emitir(d.id, formatos), 'Documentos emitidos.')} disabled={!formatos.length}>Emitir documentos</button>
+          <button onClick={() => executar(() => api.emitir(d.id, formatos), 'Documentos emitidos e conferidos.')} disabled={!formatos.length}>Emitir documentos</button>
         </>}
       </div>
       {(d.status === 'aprovado' || d.status === 'emitido') && (
@@ -342,15 +369,34 @@ function Revisao({ d, executar }: Props) {
         </div>
       )}
       {erro && <p className="erro">{erro}</p>}
-      {d.versao.documentos.length > 0 && <>
-        <h4>Documentos emitidos (versão {d.versao.numero})</h4>
-        <table><thead><tr><th>Arquivo</th><th>Modelo BNB</th><th>SHA-256</th><th></th></tr></thead>
-          <tbody>{d.versao.documentos.map((x) => (
-            <tr key={x.id}><td>.{x.tipo}</td><td>{x.versao_modelo_bnb}</td><td><code>{x.sha256.slice(0, 16)}…</code></td>
-              <td><button className="secundario" onClick={() => baixar(x.id, `demonstrativo_${d.id}_v${d.versao.numero}.${x.tipo}`)}>Baixar</button></td></tr>))}
-          </tbody></table>
+      {previa && <div className="previa-bloco">
+        <h4>Prévia · versão {previa.versao} ({previa.tipo}) · não é emissão</h4>
+        <p className={previa.pronta_para_emitir ? 'ok' : 'aviso'}>{previa.pronta_para_emitir
+          ? 'Arquivos da prévia conferidos: o documento está pronto para aprovar e emitir.'
+          : `A prévia mostra como o documento está agora. ${previa.pendencias.length} pendência(s) ainda impedem a emissão.`}</p>
+        <div className="linha">
+          <button className="secundario" onClick={() => abrir(`/demonstrativos/${d.id}/previa/pdf`)}>Abrir PDF da prévia</button>
+          <button className="secundario" onClick={() => baixar(`/demonstrativos/${d.id}/previa/xlsx`, `PREVIA_demonstrativo_${d.id}.xlsx`)}>Baixar Excel da prévia</button>
+        </div>
+        <Conferencia c={previa.conferencia} titulo="Conferência dos arquivos da prévia" />
+        {imagem && <img className="previa-imagem" src={imagem} alt="Prévia da página do demonstrativo" />}
+      </div>}
+      {docs.length > 0 && <>
+        <h4>Documentos emitidos</h4>
+        {versoes.map((n) => { const lista = docs.filter((x) => x.versao === n); return (
+          <div key={n} className="versao-docs">
+            <div className="linha entre"><strong>Versão {n} · {lista[0].versao_tipo === 'original' ? 'Original' : 'Retificadora'} · {new Date(lista[0].gerado_em).toLocaleString('pt-BR')}</strong>
+              <button className="secundario" onClick={() => baixar(`/demonstrativos/${d.id}/versoes/${n}/pacote.zip`, `demonstrativo_${d.id}_v${n}_${lista[0].versao_tipo}.zip`)}>Baixar pacote (.zip)</button></div>
+            <table><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Conferência</th><th>SHA-256</th><th></th></tr></thead>
+              <tbody>{lista.map((x) => (
+                <tr key={x.id}><td>{ARQ[x.tipo]}</td><td>{x.tamanho ? `${Math.ceil(x.tamanho / 1024)} KB` : '—'}</td>
+                  <td>{x.conferencia_ok == null ? '—' : <button className="link" onClick={() => verConferencia(x.id)}>{x.conferencia_ok ? '✓' : '✖'} {x.verificacoes} verificações</button>}</td>
+                  <td><code>{x.sha256.slice(0, 16)}…</code></td>
+                  <td><button className="secundario" onClick={() => baixar(`/documentos/${x.id}`, nomeArq(x))}>Baixar</button></td></tr>))}
+              </tbody></table>
+            {lista.filter((x) => conf[x.id]).map((x) => <Conferencia key={x.id} c={conf[x.id]} titulo={`Conferência do ${ARQ[x.tipo]} emitido`} />)}
+          </div>) })}
       </>}
-      {previa && <iframe className="previa" src={previa} title="Prévia do demonstrativo" />}
       <HistoricoDemonstrativo id={d.id} key={`${d.id}-${d.versao_atual}-${d.status}`} />
     </div>
   )
